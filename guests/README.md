@@ -1477,6 +1477,12 @@ the address changes.
      <instance>` makes it read the file, then check the values.
    - AMP's `admins` setting doesn't reach Factorio 2.x. Admins: `/promote <name>` in the instance's console, or
      `server-adminlist.json` written before the first start.
+   - **Two switches for restarts:** Start on Boot (ADS starts the instance) **and** the instance's start mode
+     **Update and Start** (the instance starts the game, updated first). Set the start mode only once the save is
+     in: with no save, a start makes a new map. Update and Start keeps the server on the version players' clients
+     update to; a minor-version jump (2.1 → 2.2) needs matching mods before the save loads again.
+   - With Update and Start, `ampinstmgr restart <instance>` also starts the game, so files go in first (the game
+     not running), settings next, the restart last.
    - Versions: AMP installs Factorio's current stable release, and players must match it (Steam keeps them on
      it). Saves convert on load; **mods must be built for the same major.minor version**. The 2.1 mods came from the
      mod portal (downloaded by the Young admin), checked against the portal's published SHA-1 before use.
@@ -1484,7 +1490,7 @@ the address changes.
    | Server | Instance | From | Game port, RCON | Factorio, mods | Allowlist, admin | State |
    | --- | --- | --- | --- | --- | --- | --- |
    | `factorio-7x` | `factorio-7x01` | `FactorioAaron01`, `default.zip` (2.0.77) | `34198/udp`, `27102` | 2.1.25; Space Age, AAI Containers 0.4.0, AAI Loaders 0.3.0, Better Ammo Better Range 1.2.2, Lawn Mower 0.2.2 | the Young admin; admin the same | **Live 2026-11-28.** LAN test passed (save loaded, mods synced); name `factorio-7x` → `games`; UDM forward `34198/udp`; joined by name from outside the home network |
-   | `factorio-314` | | `Factorio31401`, `_autosave3` | `34197/udp`, `27101` | same | the Young and Porter admins; admin the Young admin | Next |
+   | `factorio-314` | `factorio-31401` | `Factorio31401`, `_autosave3` (copied as `default.zip`) | `34197/udp`, `27101` | same | the Young and Porter admins; admin the Young admin (admin list written before the first start) | Runs since 2026-11-28 (save loaded, migrations applied). Name `factorio-314` → `games`. LAN test and forward: to do |
 5. **Later:** ARK ASE, as another instance.
 
 ## Household DNS
