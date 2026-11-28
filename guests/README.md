@@ -1505,10 +1505,30 @@ after a weekly notice says a new version is out.
 | Tier | Apps (host) | How they update | Why |
 | --- | --- | --- | --- |
 | **Auto** (was "low") | IT-Tools (`docker02`), cloudflare-ddns, MeTube, autobrr (`docker01`) | Weekly, by themselves, on a release channel | No data worth a restore; a bad version is undone in minutes |
-| **Auto** (was "medium") | Sonarr, Radarr, SABnzbd, Libation, LibraForge (`docker01`) | Weekly, by themselves, on a release channel | Own data, but rarely broken by an update; each keeps its own backups. Sonarr follows **v5 nightlies** (`develop`): its database can't go back to v4 stable (chosen 2026-11-28) |
-| **Pinned** | Immich, Audiobookshelf, Mealie (`docker02`); Authentik, Traefik (both hosts); n8n, Open WebUI (`docker01`); Ollama, llama-server (`ai01`) | By hand: the weekly notice, release notes, staging where data matters ([decision 11](#staging)), then the new pin in git | People's photos, books and recipes; everyone's login and every route; n8n and Open WebUI migrate their databases on `pgsql01`, and n8n runs the lab report |
+| **Auto** (was "medium") | Radarr, SABnzbd, Libation, LibraForge (`docker01`) | Weekly, by themselves, on a release channel | Own data, but rarely broken by an update; their own backups or the nightly VM backup for a restore ([App backups](#app-backups)) |
+| **Pinned** | Immich, Audiobookshelf, Mealie (`docker02`); Authentik, Traefik (both hosts); n8n, Open WebUI, **Sonarr** (`docker01`); Ollama, llama-server (`ai01`) | By hand: the weekly notice, release notes, staging where data matters ([decision 11](#staging)), then the new pin in git | People's photos, books and recipes; everyone's login and every route; n8n and Open WebUI migrate their databases on `pgsql01`, and n8n runs the lab report. Sonarr: see below |
 | Not apps | PostgreSQL, Debian, Docker itself | `patch.yml`, weekly ([Guest patching](#guest-patching)) | Unchanged |
 | Not apps | The game servers (`amp01`) | AMP's Update and Start ([L5i](#l5i-game-servers-amp01)) | Players' clients force the version |
+
+**Sonarr** runs v5 from the `develop` branch (`develop-5.0.0.2941-ls208`), as it did on docker-temp (moved as it was,
+2026-11-27). Its database is migrated to v5, which v4 (LinuxServer's `latest`) can't open, and there is no v4 backup.
+Decided 2026-11-28: stay pinned on that build; when Sonarr v5 is released as stable (the weekly notice will show it),
+switch to `latest` with no data work. Until then it changes only by hand.
+
+### App backups
+
+Checked 2026-11-28. Every guest is also in the nightly PBS and NAS backups; an app's own backups make a single app's
+rollback quick (the update procedure relies on them).
+
+| App | Its own backups | State (2026-11-28) |
+| --- | --- | --- |
+| Sonarr, Radarr | Scheduled, in `/config/Backups` | Both had `/backup/` (docker-temp's path, not mounted here: scheduled backups went nowhere). Sonarr fixed by the Young admin 2026-11-28; Radarr: to fix the same way (Settings → General → Backups → Folder) |
+| Audiobookshelf | Nightly 01:30, `metadata/backups` | Running |
+| Immich | Nightly 02:00, database dumps on the NAS share `Immich` (`backups/`) | Running |
+| Mealie | `data/backups`, by hand (Admin → Backups) | None since June 2026 (two from docker-temp). A weekly backup through its API: with decision 14's build |
+| Authentik, n8n, Open WebUI | Nightly dumps on `pgsql01` (06:30 UTC) | Running (n8n and Open WebUI hold data from 2026-11-29's dump on) |
+| autobrr | A database copy before each of its own upgrades | Enough |
+| SABnzbd, Libation, LibraForge, MeTube | None built in | The VM backup only (small configs; Libation's master key is in `config-internal`) |
 
 ### Auto tier (sketch)
 
@@ -1701,10 +1721,11 @@ Each keeps its number: code comments and the other docs refer to them ("decision
     for every account).
   - **Microsoft 365 isn't used for user logins** (decided 2026-11-23): removed from Audiobookshelf at its switch.
 - **14. Apps update by tier** (decided 2026-11-28, [Updating apps](#updating-apps); not built yet). Apps with little
-  of value (IT-Tools, cloudflare-ddns, MeTube, autobrr) and the admin apps (Sonarr, Radarr, SABnzbd, Libation,
-  LibraForge) follow a release channel and update themselves weekly in the patch window. Apps with people's data or
+  of value (IT-Tools, cloudflare-ddns, MeTube, autobrr) and most admin apps (Radarr, SABnzbd, Libation, LibraForge)
+  follow a release channel and update themselves weekly in the patch window. Apps with people's data or
   everyone's login stay pinned (decision 11), with a weekly notice of new versions by n8n. n8n and Open WebUI are
-  pinned: their updates migrate databases on `pgsql01`.
+  pinned: their updates migrate databases on `pgsql01`. Sonarr is pinned on its v5 `develop` build until v5 is
+  stable, then `latest`.
 
 Settled 2026-11-20: Terraform state (local, with a 1Password copy), guest patching (automatic security updates,
 the rest weekly), mgmt back to `/24`, three zones (mgmt VLAN 10, Services VLAN 100, DMZ VLAN 200), the archived
