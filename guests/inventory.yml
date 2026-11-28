@@ -300,6 +300,10 @@ all:
             - {port: 7777, proto: udp, source: any}          # satisfactory (game)
             - {port: 7777, proto: tcp, source: any}          # satisfactory (server API)
             - {port: 8888, proto: tcp, source: any}          # satisfactory (reliable messaging)
+          # AMP's admin (1Password "(AMP) - aaron") and licence (1Password "AMP Server Advanced", field
+          # "license key"), read once, when ADS is created (role amp).
+          amp_op_admin_password: "op://infrastructure/zcbb4iamogtgnuhxcxp6fkmbkq/password"
+          amp_op_licence_key: "op://infrastructure/ohln4yjhl3mmoe6alvu24een6u/reg_code"
         # Docker host for the DMZ (L5f): the public Traefik and the public apps behind it.
         # 443 from Cloudflare only; its routes are public names (routes_domain).
         docker02:

@@ -21,6 +21,8 @@ amp_key_path: /etc/apt/keyrings/cubecoders.asc
 # What getamp.sh installs on Debian 13 besides AMP itself (its PREREQ_PACKAGES, without the ones for
 # its own prompts and QR codes). AMP is a .NET application and needs ICU.
 amp_packages:
+  # Ansible needs setfacl to hand files to the amp user (become_user to an unprivileged user).
+  - acl
   - ca-certificates
   - gnupg
   - python3-debian
@@ -41,3 +43,25 @@ amp_lib32_packages:
   - libcurl3t64-gnutls:i386
   - libsdl2-2.0-0:i386
   - libasound2t64
+
+# --- ADS, AMP's controller and web panel (phase 2) ---------------------------------------------------
+# One standalone ADS. Its panel listens on all addresses; the Proxmox firewall lets only docker01 (the
+# Services Traefik, amp.int) reach it.
+amp_ads_instance: ADS01
+amp_ads_bind: 0.0.0.0
+amp_ads_port: 8080
+amp_admin_user: aaron
+# 1Password references (set in the inventory), read with op read on this computer, on the run that
+# creates ADS only: the admin's password, and the licence key.
+amp_op_admin_password: ""
+amp_op_licence_key: ""
+
+# Packaged units that aren't used here: ampfirewall syncs instance ports into a local firewall (and can
+# ask the router for UPnP forwards); amptasks is "no longer used" (ampinstmgr's own help).
+amp_disabled_units:
+  - ampfirewall.timer
+  - ampfirewall.service
+  - amptasks.timer
+  - amptasks.service
+# Long enough for every game to save and stop at shutdown (getamp.sh uses 720 s).
+amp_stop_timeout: 720

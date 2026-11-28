@@ -1375,7 +1375,7 @@ host's own schedule (`/etc/cron.d/phoenix-zfs-maintenance`: second Sunday, 13:24
 
 ## L5i: Game servers (`amp01`)
 
-**Designed 2026-11-28. VM built the same day** (Terraform, baseline, DNS name `amp01.int`); AMP not installed yet. Replaces AMP-TEMP (lxc `100`, deleted 2026-11-23; its backups are kept: on
+**Designed 2026-11-28. VM built the same day** (Terraform, baseline, DNS name `amp01.int`), and AMP installed and licensed (ADS `ADS01`); its panel isn't reachable yet (step 3). Replaces AMP-TEMP (lxc `100`, deleted 2026-11-23; its backups are kept: on
 `pbs-local`, and the Protected `lxc-100-2026_11_12-19_32_20` on `nas-dump`). Decided by the Young admin the same
 day:
 
@@ -1431,7 +1431,13 @@ pointing them at `home` too keeps `443` working if the address ever changes (a s
    data disk ext4 `ampdata` at `/home/amp` (user `amp`, `0750`); i386 and the 32-bit libraries for SteamCMD;
    CubeCoders' repository `https://cdn-repo.c7rs.com/` suite `debian/` (flat; getamp.sh adds `aarch64/` on ARM only),
    key fingerprint `50ED69D7E73CBCF4FB97910C33FB60CD1A773489` pinned (expires 2028-08); `ampinstmgr` 2.8.0.10;
-   repeat run `changed=0`. Debian 13 is supported (getamp.sh, read 2026-11-28). Phase 2: (AMP installed and licensed, panel
+   repeat run `changed=0`. Debian 13 is supported (getamp.sh, read 2026-11-28). Phase 2 done the same day: ADS
+   `ADS01` (standalone) on `0.0.0.0:8080`, admin `aaron` (1Password `(AMP) - aaron`, password generated there, given
+   to `ampinstmgr quick` through a temporary file), licence activated from 1Password (AMP Advanced Edition,
+   lifetime), start at boot through AMP's `ampinstmgr.service` (stop timeout 720 s); the package's `ampfirewall`
+   (local firewall and UPnP sync) and `amptasks` (unused) units off. The role needs `acl` (Ansible hands files to
+   the `amp` user). Checked: panel answers on `amp01` itself and not from an admin laptop (only `docker01` may reach
+   it); repeat run `changed=0`; after a reboot ADS is back by itself. Next, step 3: (AMP installed and licensed, panel
    off the internet). Checked: static address, `8080` reachable only from `docker01`, nothing in Services or
    Management reachable from `amp01`.
 3. **Panel and DNS:** route `amp` on `docker01`; UDM rule `docker01 -> amp01 (AMP panel)`; dynamic DNS updater;

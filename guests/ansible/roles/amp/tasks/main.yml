@@ -1,7 +1,7 @@
 # CubeCoders AMP, natively (L5i): the data disk as AMP's home, the 32-bit libraries SteamCMD games
 # need, and AMP's instance manager (ampinstmgr) from CubeCoders' apt repository.
-# Not yet: the ADS instance (licence, admin login, start at boot). That comes once ampinstmgr's own
-# help has been read on amp01 (guests/README.md, L5i step 2).
+# Then ADS, AMP's controller and web panel: created once (admin login and licence from 1Password),
+# started at boot by AMP's own service.
 # Not used: AMP's per-instance containers (the docker group is root on the VM; the VM is the isolation
 # boundary) and its ampfirewall units (the Proxmox firewall and the UDM decide what reaches amp01).
 
@@ -121,4 +121,104 @@
     name: ampinstmgr
     state: present
     update_cache: "{{ amp_repo is changed }}"
+  when: not (ansible_check_mode and amp_repo is changed)
+
+# --- Packaged units not used here ------------------------------------------------------------------
+- name: AMP's firewall sync and legacy task units are off
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop: "{{ amp_disabled_units }}"
+  when: not (ansible_check_mode and amp_repo is changed)
+
+# --- ADS: AMP's controller and web panel -----------------------------------------------------------
+- name: ADS settings are complete
+  ansible.builtin.assert:
+    that:
+      - amp_op_admin_password is match('^op://')
+      - amp_op_licence_key is match('^op://')
+    quiet: true
+
+- name: Override folder for AMP's service
+  ansible.builtin.file:
+    path: /etc/systemd/system/ampinstmgr.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Games get {{ amp_stop_timeout }} s to save and stop at shutdown
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (role amp)
+      [Service]
+      TimeoutStopSec={{ amp_stop_timeout }}
+    dest: /etc/systemd/system/ampinstmgr.service.d/stop-timeout.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: amp_dropin
+
+- name: Load the override
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: amp_dropin is changed
+
+- name: Is ADS there?
+  ansible.builtin.stat:
+    path: "{{ amp_home }}/.ampdata/instances/{{ amp_ads_instance }}"
+  register: amp_ads
+
+- name: Create ADS (first run only)
+  when: not amp_ads.stat.exists and not ansible_check_mode
+  become: true
+  become_user: "{{ amp_user }}"
+  block:
+    # A file, not the command line: a process's arguments are readable by every user (ampinstmgr's help).
+    - name: Admin password for ampinstmgr (temporary file, from 1Password)
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.pipe', 'op read ' ~ (amp_op_admin_password | quote)) }}\n"
+        dest: "{{ amp_home }}/.amp-admin-password"
+        mode: "0600"
+      no_log: true
+
+    - name: ADS {{ amp_ads_instance }} on {{ amp_ads_bind }}:{{ amp_ads_port }}, admin {{ amp_admin_user }}
+      ansible.builtin.command:
+        argv: [ampinstmgr, quick, "{{ amp_admin_user }}", "", "{{ amp_ads_bind }}", "{{ amp_ads_port }}"]
+        chdir: "{{ amp_home }}"
+      environment:
+        AMP_ADMIN_PASSWORD_FILE: "{{ amp_home }}/.amp-admin-password"
+        AMP_QUICK_NONINTERACTIVE: "1"
+      register: amp_quick
+      changed_when: true
+
+    - name: Licence (from 1Password)
+      ansible.builtin.command:
+        argv:
+          - ampinstmgr
+          - ReactivateInstance
+          - "{{ amp_ads_instance }}"
+          - "{{ lookup('ansible.builtin.pipe', 'op read ' ~ (amp_op_licence_key | quote)) }}"
+        chdir: "{{ amp_home }}"
+      no_log: true
+      changed_when: true
+  always:
+    - name: No password file left behind
+      ansible.builtin.file:
+        path: "{{ amp_home }}/.amp-admin-password"
+        state: absent
+
+- name: ADS is there now
+  ansible.builtin.stat:
+    path: "{{ amp_home }}/.ampdata/instances/{{ amp_ads_instance }}"
+  register: amp_ads_after
+  failed_when: not amp_ads_after.stat.exists
+  when: not ansible_check_mode
+
+- name: ADS starts at boot (AMP's own service starts the instances flagged for boot)
+  ansible.builtin.systemd_service:
+    name: ampinstmgr.service
+    enabled: true
+    state: started
   when: not (ansible_check_mode and amp_repo is changed)

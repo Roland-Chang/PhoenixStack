@@ -190,7 +190,7 @@
         <rect class="node" x="752" y="110" width="196" height="145" rx="8"/>
         <text class="t-name" x="764" y="134">amp01</text><text class="t-badge" x="938" y="134" text-anchor="end">VM</text>
         <text class="t-muted" x="764" y="153">.51 · game servers</text>
-        <rect class="pill" x="762" y="168" width="176" height="30" rx="5"/><text x="772" y="188">AMP: to install</text>
+        <rect class="pill" x="762" y="168" width="176" height="30" rx="5"/><text x="772" y="188">AMP (ADS) · no games yet</text>
         <rect class="pill" x="762" y="206" width="176" height="30" rx="5"/><text x="772" y="226">game ports: to add</text>
 
         <rect class="node" x="968" y="110" width="196" height="145" rx="8"/>
@@ -280,7 +280,7 @@
         <text class="t-muted" x="850" y="845" text-anchor="middle">-TEMP guest until retired: docker-temp .178 (empty but for rollback copies; to retire) · PLEX-TEMP deleted 2026-11-28</text>
       </svg>
     </div>
-    <figcaption>Two paths come in from the internet today: <code>443</code> through Cloudflare's proxy to <code>docker02</code> (DMZ), and Plex's <code>32400</code> to <code>plex01</code> (DMZ, since 2026-11-27). The design adds game ports to <code>amp01</code> (VM built 2026-11-28, AMP not installed yet); dashed means planned. Every arrow between zones passes the UDM's zone firewall on named ports; nothing in the DMZ reaches the management network except file sharing to the NAS: read-only for media and the Porter photo archive, read-write for the <code>Podcasts</code> and <code>Immich</code> shares (<code>docker02</code>), one share per app that writes.</figcaption>
+    <figcaption>Two paths come in from the internet today: <code>443</code> through Cloudflare's proxy to <code>docker02</code> (DMZ), and Plex's <code>32400</code> to <code>plex01</code> (DMZ, since 2026-11-27). The design adds game ports to <code>amp01</code> (VM and AMP since 2026-11-28, no games yet); dashed means planned. Every arrow between zones passes the UDM's zone firewall on named ports; nothing in the DMZ reaches the management network except file sharing to the NAS: read-only for media and the Porter photo archive, read-write for the <code>Podcasts</code> and <code>Immich</code> shares (<code>docker02</code>), one share per app that writes.</figcaption>
     <div class="legend">
       <span><i class="sw"></i>decided</span>
       <span><i class="sw dash"></i>later or optional</span>
