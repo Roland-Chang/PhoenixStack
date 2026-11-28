@@ -169,7 +169,7 @@ NAS-only rule when that system retires (REBUILD_STATE item 9).
 
 | From | To | Allow (design) | Today (UniFi export 2026-11-23, plus the changes since) |
 | --- | --- | --- | --- |
-| Internet | DMZ | Port forwards only: `443` → `docker02`, `32400` → `plex01`, game ports → `amp01` | `443` → `docker02` since 2026-11-24 (Cloudflare only, port `443` only). `32400` still goes to PLEX-TEMP on mgmt (REBUILD_STATE item 7). No game-port forward in the export (AMP-TEMP deleted 2026-11-23); to confirm in UniFi |
+| Internet | DMZ | Port forwards only: `443` → `docker02`, `32400` → `plex01`, game ports → `amp01` | `443` → `docker02` since 2026-11-24 (Cloudflare only, port `443` only). `32400` → `plex01` since 2026-11-27. Game ports → `amp01`, one forward per game (UniFi's port forwards don't take its port list objects; checked by the Young admin 2026-11-28), each added when its game goes live: `34198/udp` (`factorio-7x`, 2026-11-28). The ports and their games: [L5i, Names and ports](#names-and-ports) |
 | LAN and VPN clients | Services | `443` → `docker01`. DNS goes through the UDM ([Household DNS](#household-dns)), so no `53` | Not yet: with the first app for household users |
 | LAN and VPN clients | DMZ | Nothing (decided 2026-11-23): public names resolve to Cloudflare, so home users come in through the proxy like everyone else, and `docker02` accepts only Cloudflare. **Except Plex:** `32400` to `plex01` (2026-11-26), as PLEX-TEMP has today (Plex clients at home connect directly, not through Cloudflare) | As designed (`Internal -> DMZ (Block)`, `VPN -> DMZ (Block)`). Plex: `Internal -> plex01 (Plex)` and `VPN -> plex01 (Plex)`, TCP `32400` to `10.101.2.61`, each ordered **above** its zone's block rule (checked in the export 2026-11-26); live once Plex runs there |
 | Admin sources | Services, DMZ | SSH (`22`) and each guest's admin page | **All ports** (`Young/Porter/VPN Admin -> Services/DMZ`); narrow to the design once the services settle |
@@ -1483,7 +1483,7 @@ the address changes.
 
    | Server | Instance | From | Game port, RCON | Factorio, mods | Allowlist, admin | State |
    | --- | --- | --- | --- | --- | --- | --- |
-   | `factorio-7x` | `factorio-7x01` | `FactorioAaron01`, `default.zip` (2.0.77) | `34198/udp`, `27102` | 2.1.25; Space Age, AAI Containers 0.4.0, AAI Loaders 0.3.0, Better Ammo Better Range 1.2.2, Lawn Mower 0.2.2 | the Young admin; admin the same | Runs; LAN test passed 2026-11-28 (save loaded, mods synced). Name `factorio-7x` → `games` created. Forward: to do |
+   | `factorio-7x` | `factorio-7x01` | `FactorioAaron01`, `default.zip` (2.0.77) | `34198/udp`, `27102` | 2.1.25; Space Age, AAI Containers 0.4.0, AAI Loaders 0.3.0, Better Ammo Better Range 1.2.2, Lawn Mower 0.2.2 | the Young admin; admin the same | **Live 2026-11-28.** LAN test passed (save loaded, mods synced); name `factorio-7x` → `games`; UDM forward `34198/udp`; joined by name from outside the home network |
    | `factorio-314` | | `Factorio31401`, `_autosave3` | `34197/udp`, `27101` | same | the Young and Porter admins; admin the Young admin | Next |
 5. **Later:** ARK ASE, as another instance.
 

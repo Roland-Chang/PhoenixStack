@@ -163,7 +163,7 @@
         <!-- Arrows: outside into the UDM -->
         <line class="ln acc" x1="230" y1="90" x2="316" y2="90" marker-end="url(#ahA)"/>
         <text class="t-acc" x="274" y="66" text-anchor="middle">32400</text>
-        <text class="t-acc" x="274" y="81" text-anchor="middle">game ports · later</text>
+        <text class="t-acc" x="274" y="81" text-anchor="middle">game ports</text>
         <!-- Web apps only through Cloudflare's proxy -->
         <line class="ln acc" x1="125" y1="140" x2="125" y2="157" marker-end="url(#ahA)"/>
         <line class="ln acc" x1="230" y1="195" x2="316" y2="195" marker-end="url(#ahA)"/>
@@ -176,8 +176,8 @@
         <text class="t-acc" x="456" y="83">port forwards</text>
         <line class="ln acc" x1="634" y1="90" x2="634" y2="107" marker-end="url(#ahA)"/>
         <text class="t-acc" x="640" y="104">443</text>
-        <line class="ln acc later" x1="850" y1="90" x2="850" y2="107" marker-end="url(#ahA)"/>
-        <text class="t-acc" x="856" y="104">game ports · later</text>
+        <line class="ln acc" x1="850" y1="90" x2="850" y2="107" marker-end="url(#ahA)"/>
+        <text class="t-acc" x="856" y="104">game ports, one per game</text>
         <line class="ln acc" x1="1066" y1="90" x2="1066" y2="107" marker-end="url(#ahA)"/>
         <text class="t-acc" x="1072" y="104">32400</text>
 
@@ -190,8 +190,8 @@
         <rect class="node" x="752" y="110" width="196" height="145" rx="8"/>
         <text class="t-name" x="764" y="134">amp01</text><text class="t-badge" x="938" y="134" text-anchor="end">VM</text>
         <text class="t-muted" x="764" y="153">.51 · game servers</text>
-        <rect class="pill" x="762" y="168" width="176" height="30" rx="5"/><text x="772" y="188">AMP (ADS) · no games yet</text>
-        <rect class="pill" x="762" y="206" width="176" height="30" rx="5"/><text x="772" y="226">game ports: to add</text>
+        <rect class="pill" x="762" y="168" width="176" height="30" rx="5"/><text x="772" y="188">AMP · factorio-7x live</text>
+        <rect class="pill" x="762" y="206" width="176" height="30" rx="5"/><text x="772" y="226">more games: importing</text>
 
         <rect class="node" x="968" y="110" width="196" height="145" rx="8"/>
         <text class="t-name" x="980" y="134">plex01</text><text class="t-badge" x="1154" y="134" text-anchor="end">VM · GPU</text>
@@ -280,7 +280,7 @@
         <text class="t-muted" x="850" y="845" text-anchor="middle">-TEMP guest until retired: docker-temp .178 (empty but for rollback copies; to retire) · PLEX-TEMP deleted 2026-11-28</text>
       </svg>
     </div>
-    <figcaption>Two paths come in from the internet today: <code>443</code> through Cloudflare's proxy to <code>docker02</code> (DMZ), and Plex's <code>32400</code> to <code>plex01</code> (DMZ, since 2026-11-27). The design adds game ports to <code>amp01</code> (VM and AMP since 2026-11-28, no games yet); dashed means planned. Every arrow between zones passes the UDM's zone firewall on named ports; nothing in the DMZ reaches the management network except file sharing to the NAS: read-only for media and the Porter photo archive, read-write for the <code>Podcasts</code> and <code>Immich</code> shares (<code>docker02</code>), one share per app that writes.</figcaption>
+    <figcaption>Three paths come in from the internet: <code>443</code> through Cloudflare's proxy to <code>docker02</code> (DMZ), Plex's <code>32400</code> to <code>plex01</code> (DMZ, since 2026-11-27), and the game ports to <code>amp01</code> (DMZ, one forward per game, each added when its game goes live: <code>34198/udp</code> for <code>factorio-7x</code> since 2026-11-28). Dashed means planned. Every arrow between zones passes the UDM's zone firewall on named ports; nothing in the DMZ reaches the management network except file sharing to the NAS: read-only for media and the Porter photo archive, read-write for the <code>Podcasts</code> and <code>Immich</code> shares (<code>docker02</code>), one share per app that writes.</figcaption>
     <div class="legend">
       <span><i class="sw"></i>decided</span>
       <span><i class="sw dash"></i>later or optional</span>
@@ -401,7 +401,7 @@
             <td class="c-block"><b>Block</b><span>no forward since 2026-11-27</span></td>
             <td class="c-block"><b>Block</b></td>
             <td class="c-block"><b>Block</b></td>
-            <td class="c-fwd"><b>2 forwards</b><span>443 → docker02 (Cloudflare IPs only), every public app · 32400 → plex01 (Plex, from anywhere)</span></td>
+            <td class="c-fwd"><b>3 kinds of forward</b><span>443 → docker02 (Cloudflare IPs only), every public app · 32400 → plex01 (Plex, from anywhere) · game ports → amp01, one per game (34198/udp factorio-7x)</span></td>
             <td class="c-block"><b>Block</b></td>
             <td class="c-self">—</td>
             <td class="c-part"><b>VPN ports</b><span>IPsec, WireGuard 20000–20001</span></td>
