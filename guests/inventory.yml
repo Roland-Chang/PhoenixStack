@@ -297,7 +297,11 @@ all:
           description: "Game servers, DMZ: AMP (L5i)"
           firewall_in:
             - {port: 8080, proto: tcp, source: docker01}     # AMP panel, through the Services Traefik
-            - {port: 19132, proto: udp, source: any}         # mc-314 (Minecraft Bedrock)
+            # Minecraft Bedrock 1.26+ (NetherNet, the default transport): a TCP handshake on the game port,
+            # then the game over UDP in the server's server-udp-ports block (AMP's "NetherNet UDP Transport
+            # Ports", 20 ports). Proxmox writes a port range as first:last (quoted: YAML).
+            - {port: 19132, proto: tcp, source: any}         # mc-314: NetherNet handshake
+            - {port: "19200:19219", proto: udp, source: any} # mc-314: NetherNet game traffic
             - {port: 19134, proto: udp, source: any}         # mc-survival (Minecraft Bedrock)
             - {port: 34197, proto: udp, source: any}         # factorio-314
             - {port: 34198, proto: udp, source: any}         # factorio-7x
