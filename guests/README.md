@@ -142,7 +142,7 @@ no rule (code 01 had `.21`, code 05 `.81`, code 09 `.111`).
 | 02 | DNS (Pi-hole) | 102YY | Services | `.21`, `.22` | `dns01`, `dns02`, both on pve01 (were `.201`/`.202` until 2026-11-22). Off-host DNS: a Pi-hole on the Porter network, later. |
 | 03 | Proxy | 103YY | — | `.31`, `.32` | Reserved. Traefik runs as a container on each zone's Docker host. |
 | 04 | Authentik | 104YY | Services | `.41`, `.42` | |
-| 05 | Game server (AMP) | 105YY | DMZ | `.51`, `.52` | |
+| 05 | Game server (AMP) | 105YY | DMZ | `.51`, `.52` | `amp01`, designed 2026-11-28. See L5i. |
 | 06 | Media (Plex / Jellyfin) | 106YY | DMZ | `.61`, `.62` | `plex01` gets the P2000. |
 | 07 | Database | 107YY | Services | `.71`–`.79` | `pgsql01`/`pgsql02` `.71`/`.72`, `mariadb01` `.73`. |
 | 08 | Monitor | 108YY | Services | `.81`, `.82` | |
@@ -182,7 +182,8 @@ NAS-only rule when that system retires (REBUILD_STATE item 9).
 | DMZ `plex01` | Management | NAS file sharing (`445` or NFS) to `10.101.0.101`, read-only share access | `plex01 -> NAS (SMB)` (2026-11-26): TCP `445` to `10.101.0.101`, IPv4; its NAS user reads `Media` only. Checked live from `plex01`: `445` open, pve01's GUI and PostgreSQL closed |
 | Services `docker01` | Management | NAS file sharing to `10.101.0.101` | Not yet |
 | Management `pve01` | Services `docker01` | `443`, for one path: n8n's `/webhook/` (the nightly lab report; Traefik `open_paths` lets only pve01 use it, n8n checks a secret header) | `pve01 -> docker01 (lab report)` (2026-11-28; its return rule matches replies only). Checked from `pve01`: `/webhook/` reaches n8n; n8n's editor, API, test webhooks and `openwebui` answer `403`; `docker01`'s SSH closed |
-| Services | DMZ | Nothing (add monitoring later, by port) | Nothing |
+| Services `docker01` | DMZ `amp01` | AMP's panel (`8080`), for the route `amp.int.phoenixstack.net` (L5i) | Not yet |
+| Services | DMZ | Nothing else (add monitoring later, by port) | Nothing |
 | Services, DMZ | Management, client LANs | Nothing else | Nothing |
 
 The -TEMP guests' rules (the Young LAN and the site VPNs to the NAS's SMB and to PLEX-TEMP's Plex, the Young LAN to
@@ -1372,6 +1373,69 @@ host's own schedule (`/etc/cron.d/phoenix-zfs-maintenance`: second Sunday, 13:24
   B3, B6**: all 6 channels per CPU, about 1.5× the memory bandwidth for models partly in RAM. A full pve01 power-off;
   no guest changes. Measure big-model speeds before, to see the gain.
 
+## L5i: Game servers (`amp01`)
+
+**Designed 2026-11-28, not built.** Replaces AMP-TEMP (lxc `100`, deleted 2026-11-23; its backups are kept: on
+`pbs-local`, and the Protected `lxc-100-2026_11_12-19_32_20` on `nas-dump`). Decided by the Young admin the same
+day:
+
+- **A fresh AMP install**, with the game data imported into new instances. AMP-TEMP's AMP setup isn't restored.
+- **Minecraft is Bedrock**, vanilla, played on PCs and phones only, no consoles. Ray tracing stays possible: it
+  runs on the player's PC (an RTX GPU and RTX resource packs), so the server needs no GPU.
+- **The AMP panel is for admins only.**
+- **No VPS for now** (decision 13). Players connect to the home WAN address, which dynamic DNS keeps current.
+- **ARK: Survival Evolved (ASE)** is a likely later addition; the VM is sized for it now.
+
+### Design
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Guest | `amp01`: VM `10501`, MAC `02:aa:bb:cc:05:01`, **static** `10.101.2.51`, DMZ, Debian 13 (clone of `10001`). **8 cores, 48 GiB**, CPU type `x86-64-v4`, memory on NUMA node 1 (node 0 is taken by `ai01`). | Tier 05. Expected memory use: Bedrock 2–4 GiB per world, Factorio 2–4 GiB per save, Satisfactory 12–16 GiB, ARK ASE 8–12 GiB later. Factorio's simulation runs on one thread, so the CPU type gives it the host CPU's full instruction set. |
+| Disks | 32 GB system disk; **128 GB data disk** (thin, `discard=on`) at `/home/amp`, which holds AMP, its instances and AMP's own backups. | The data disk grows online. Game data stays apart from the system. |
+| AMP | CubeCoders' installer, which uses their apt repository; Debian 13 support to be checked at build. ADS (AMP's controller) plus one instance per game, run **natively** (AMP's per-instance Docker mode off). Licence key read from 1Password at run time (item `ohln4yjhl3mmoe6alvu24een6u`). New role `amp`, playbook `amp.yml`. | Docker mode would put AMP in the `docker` group, which is root on the VM. The VM is the isolation boundary, as on `plex01`. |
+| Panel | **`amp.int.phoenixstack.net`**: a route on the Services Traefik (`docker01`), `admin_only` and `authentik` (forward-auth). AMP's own login, with 2FA, behind it. Panel port `8080` open to `docker01` only. | The admin-tools rule (decision 3): LAN and VPN only, never published. AMP has no OIDC, so admins pass Authentik and then AMP's login. |
+| Firewall | Game ports from anywhere (UDM forwards plus the Proxmox firewall); `8080` from `docker01`; SSH and ping from admin sources. No rules from `amp01` into Services or Management. | A game server is the most exposed guest: it reaches the internet (updates, AMP licensing, server lists) and nothing inside. |
+| Backups | **AMP's scheduled backups** per instance (each game saves first), kept on the data disk. **Both disks** in the nightly guest backups. | A snapshot can catch a world halfway through a save. AMP's backups are consistent, and the nightly backup carries them off the VM. |
+
+### Names and ports
+
+Game names are **DNS-only** records in Cloudflare (grey cloud). Cloudflare's proxy carries only web traffic, so
+players reach the home WAN address directly. Bedrock and Factorio ignore SRV records, so a server that isn't on its
+game's default port needs the port typed in (Bedrock has a separate port field).
+
+| Name | Game | Ports (forwarded to `10.101.2.51`) |
+| --- | --- | --- |
+| `mc-314.phoenixstack.net` | Minecraft Bedrock | `19132/udp` (Bedrock's default: no port to type) |
+| `mc-peaceful.phoenixstack.net` | Minecraft Bedrock | `19134/udp` |
+| `factorio-314.phoenixstack.net` | Factorio | `34197/udp` (Factorio's default) |
+| `factorio-7x.phoenixstack.net` | Factorio | `34198/udp` |
+| `satisfactory.phoenixstack.net` | Satisfactory | `7777/tcp+udp`, `8888/tcp` |
+| `ark-<world>.phoenixstack.net` (later) | ARK: Survival Evolved | `7787–7788/udp`, `27016/udp` (moved off Satisfactory's `7777`) |
+
+Bedrock's IPv6 ports (`19133`, `19135`) are set explicitly and not forwarded (IPv6 is off). RCON and query ports
+other than those listed stay closed.
+
+**Dynamic DNS.** A small updater on `docker01` keeps one record current: `home.phoenixstack.net` (A, DNS-only) =
+the WAN address. It uses a Cloudflare token of its own, allowed to edit DNS in `phoenixstack.net` only (1Password,
+read at run time). `games.phoenixstack.net` is a CNAME to `home`, and each game name is a CNAME to `games`. To put a
+relay in front later (decision 13), only `games` changes. The proxied web records also hold the WAN address today;
+pointing them at `home` too keeps `443` working if the address ever changes (a separate step).
+
+### Steps (each dry-run first)
+
+1. **Prepare** (the Young admin): game data backups at hand; the dynamic DNS token in 1Password.
+2. **Build:** inventory entry, `tf plan`/`apply`, `site.yml`, then `amp.yml` (AMP installed and licensed, panel
+   off the internet). Checked: static address, `8080` reachable only from `docker01`, nothing in Services or
+   Management reachable from `amp01`.
+3. **Panel and DNS:** route `amp` on `docker01`; UDM rule `docker01 -> amp01 (AMP panel)`; dynamic DNS updater;
+   the `home` and `games` records.
+4. **Import, one game at a time:** create the instance, stop it, copy in the world or save, and set its settings
+   (Bedrock: `level-name`, `allow-list`, `online-mode`, the allow list and permissions; Factorio: the save,
+   `server-settings.json`, admin list and whitelist; Satisfactory: the `.sav`, then the server claimed with an admin
+   password). Then its UDM forward and its DNS name, and a test from outside. Order: Factorio, Bedrock,
+   Satisfactory. A Bedrock server must be at least the world's version, and clients must match the server's.
+5. **Later:** ARK ASE, as another instance.
+
 ## Household DNS
 
 **Started 2026-11-22** on the Young LAN; watching it for a day before the other networks.
@@ -1506,6 +1570,12 @@ Each keeps its number: code comments and the other docs refer to them ("decision
   - **Providers: Google only** (decided 2026-11-23): free, and the simplest to set up. Not now: Apple (needs a paid
     Apple Developer account, and can hide the email), Facebook (a Meta app in Live mode), Plex (can admit only
     accounts our Plex server is shared with).
+- **13. Game servers are reached directly, without a relay** (decided 2026-11-28, L5i). Game names point at the
+  home WAN address, which dynamic DNS keeps current. A small VPS in front (players connect to it, and a WireGuard
+  tunnel carries the game ports home) would hide the home address and take attacks away from the home connection,
+  for about $5–8 a month (AWS Lightsail, Hetzner or OVH; EC2 and Azure also charge for traffic). Not needed while
+  the WAN address is stable and the DMZ contains a compromised server. Revisit after an attack, or if exposing the
+  address starts to matter: only the `games` record changes.
   - **MFA** (decided 2026-11-23): Google logins rely on Google's own sign-in security, with no Authentik MFA on
     top. **Admins never log in with Google**, only with their password and a YubiKey (the exception to L5e's MFA
     for every account).
