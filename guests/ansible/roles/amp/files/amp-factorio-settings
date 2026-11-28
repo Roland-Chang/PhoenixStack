@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Set some of an AMP Factorio instance's stored settings (App.AppSettings in GenericModule.kvp), keeping a
+copy of the file first. Role amp; used for the imports (guests/README.md, L5i step 4). Run as the amp user, with
+the instance stopped and restarted afterwards. Usage: amp-factorio-settings <instance dir> key=value ...
+"""
+import json, shutil, sys, time
+inst, pairs = sys.argv[1], sys.argv[2:]
+path = f"{inst}/GenericModule.kvp"
+lines = open(path, encoding="utf-8-sig").read().split("\n")
+for i, line in enumerate(lines):
+    if line.startswith("App.AppSettings="):
+        d = json.loads(line.split("=", 1)[1])
+        for p in pairs:
+            k, v = p.split("=", 1)
+            if k not in d:
+                sys.exit(f"unknown setting {k}")
+            print(f"{k}: {d[k]!r} -> {v!r}")
+            d[k] = v
+        lines[i] = "App.AppSettings=" + json.dumps(d, separators=(",", ":"))
+        break
+else:
+    sys.exit("App.AppSettings not found")
+shutil.copy2(path, f"{path}.pre-import-{time.strftime('%Y%m%d%H%M%S')}")
+open(path, "w", encoding="utf-8").write("\n".join(lines))

@@ -489,7 +489,7 @@ Done when:
 | Routes | **File provider, no Docker socket** (decided 2026-11-22). Each Docker host lists `routes: [{name, url, admin_only}]` in the inventory: Ansible writes `dynamic/route-<name>.yml` and removes routes that are gone; Pi-hole points `<name>.int.phoenixstack.net` at the host (after `dns.yml`). Apps join the Docker network `proxy`. | Socket access is root on the host. Routes live in git, next to the guest. |
 | Certificate | One wildcard, `*.int.phoenixstack.net` (plus the bare name), from Let's Encrypt over Cloudflare DNS-01. The challenge check uses `1.1.1.1` and `9.9.9.9`. Stored in `/opt/stacks/traefik/letsencrypt/acme.json` (root only); Traefik renews it 30 days before expiry. | Certificate transparency logs publish every certificate's names; a wildcard publishes only `*.int`. Pi-hole answers NXDOMAIN for anything under `int.`, so the check must ask public resolvers. |
 | Cloudflare token | Its own token (decided 2026-11-22): Zone DNS Edit + Zone Read on `phoenixstack.net`, no IP filter. 1Password `(Cloudflare) - Traefik DNS Token` (item ID `6jwbiosa4zf5wg32uh333srn2m`). Written on the first real run (the playbook reads it with `op read`; dry runs don't need it) to `secrets/cloudflare-token` on the guest (root, `0600`), passed to Traefik as a Compose secret. To rotate: change the item, delete that file, run again. | Revocable without touching PVE's token. No IP filter: the home address may change, and a failed renewal would go unnoticed until monitoring exists. |
-| Dashboard | `https://traefik.int.phoenixstack.net`, admin sources only (`admin-only` IP allow-list), and since L5e an Authentik login (`authentik Admins`). | Two checks: the right address and the right person. |
+| Dashboard | `https://traefik.int.phoenixstack.net`, admin sources only (`admin-only` IP allowlist), and since L5e an Authentik login (`authentik Admins`). | Two checks: the right address and the right person. |
 | Smoke test | `whoami` (`traefik/whoami:v1.12.0`) at `https://whoami.int.phoenixstack.net` while its route is in the inventory; removing the route removes the container. | Proves the name, the route and the certificate before a real app relies on them. |
 | Not in this step | The NAS mount (with the media apps), `docker02`, and the UDM rule opening `443` to LAN and VPN clients (with the first app for household users). | One step at a time. |
 
@@ -589,7 +589,7 @@ Order: `apb authentik.yml -l authentik01` first (the app must exist), then `apb 
 it in the UI. Apps with their own login (OIDC) are a different provider type: [below](#apps-with-their-own-login-oidc-and-google-sign-in).
 
 Checked 2026-11-22 for the Traefik dashboard: without a login, the page and its API redirect to Authentik; a
-forged `X-Forwarded-Host` is ignored; a non-admin source still gets `403` from the allow-list; `aaron` logs in with
+forged `X-Forwarded-Host` is ignored; a non-admin source still gets `403` from the allowlist; `aaron` logs in with
 a YubiKey and reaches the dashboard; a test user outside `authentik Admins` (`nogroup`, enrolled TOTP as required)
 got Authentik's access-denied page, then was deleted.
 
@@ -1385,6 +1385,12 @@ day:
 - **The AMP panel is for admins only.**
 - **No VPS for now** (decision 13). Players connect to the home WAN address, which dynamic DNS keeps current.
 - **ARK: Survival Evolved (ASE)** is a likely later addition; the VM is sized for it now.
+- **Which backup becomes which server** (2026-11-28; backups: AMP-TEMP's instance folders, NAS share `Young`, folder
+  `AMP_BACKUP`): `Factorio31401` → `factorio-314`, `FactorioAaron01` → `factorio-7x` (the "Aaron" instances are the
+  7x ones), `Minecraft31401` → `mc-314`, `MinecraftSurvival01` → **`mc-survival`** (a new name), `Satisfactory01` →
+  `satisfactory`. `mc-peaceful` comes later, as a new world.
+- **Players are allowlisted** (the term used here; the games' own files may say "whitelist"). The players' names
+  stay out of this repo (it's public): they live only on the servers.
 
 ### Design
 
@@ -1406,13 +1412,14 @@ game's default port needs the port typed in (Bedrock has a separate port field).
 | Name | Game | Ports (forwarded to `10.101.2.51`) |
 | --- | --- | --- |
 | `mc-314.phoenixstack.net` | Minecraft Bedrock | `19132/udp` (Bedrock's default: no port to type) |
-| `mc-peaceful.phoenixstack.net` | Minecraft Bedrock | `19134/udp` |
+| `mc-survival.phoenixstack.net` | Minecraft Bedrock | `19134/udp` |
+| `mc-peaceful.phoenixstack.net` (later) | Minecraft Bedrock | `19136/udp` |
 | `factorio-314.phoenixstack.net` | Factorio | `34197/udp` (Factorio's default) |
 | `factorio-7x.phoenixstack.net` | Factorio | `34198/udp` |
 | `satisfactory.phoenixstack.net` | Satisfactory | `7777/tcp+udp`, `8888/tcp` |
 | `ark-<world>.phoenixstack.net` (later) | ARK: Survival Evolved | `7787–7788/udp`, `27016/udp` (moved off Satisfactory's `7777`) |
 
-Bedrock's IPv6 ports (`19133`, `19135`) are set explicitly and not forwarded (IPv6 is off). RCON and query ports
+Bedrock's IPv6 ports (`19133`, `19135`, later `19137`) are set explicitly and not forwarded (IPv6 is off). RCON and query ports
 other than those listed stay closed.
 
 **Dynamic DNS.** A small updater on `docker01` keeps one record current: `home.phoenixstack.net` (A, DNS-only) =
@@ -1452,10 +1459,32 @@ the address changes.
    off the internet). Checked: static address, `8080` reachable only from `docker01`, nothing in Services or
    Management reachable from `amp01`.
 4. **Import, one game at a time:** create the instance, stop it, copy in the world or save, and set its settings
-   (Bedrock: `level-name`, `allow-list`, `online-mode`, the allow list and permissions; Factorio: the save,
-   `server-settings.json`, admin list and whitelist; Satisfactory: the `.sav`, then the server claimed with an admin
+   (Bedrock: `level-name`, `allow-list`, `online-mode`, the allowlist and permissions; Factorio: the save,
+   `server-settings.json`, admin list and allowlist (Factorio's file is still `server-whitelist.json`); Satisfactory: the `.sav`, then the server claimed with an admin
    password). Then its UDM forward and its DNS name, and a test from outside. Order: Factorio, Bedrock,
    Satisfactory. A Bedrock server must be at least the world's version, and clients must match the server's.
+
+   **How an import goes** (learned with `factorio-7x`, 2026-11-28):
+   - The Young admin creates the instance in the panel (AMP's command-line create is deprecated in favour of its
+     API, which needs the admin's 2FA): the game, friendly name `<dns name>`, its game port and an RCON port of its
+     own (never forwarded), then **Update** once, **not Start** (a first start without a save makes a new map).
+     AMP names the instance `<friendly name>01`.
+   - Files, as `amp`: the save into `saves/`, mods and `mod-list.json` into `mods/`, the allowlist into
+     `data/server-whitelist.json` (Factorio's file name). Players' names never go into this repo.
+   - AMP keeps the game settings in the instance (`GenericModule.kvp`, `App.AppSettings`) and writes
+     `server-settings.json` from them at every start. They're changed with `amp-factorio-settings` (role `amp`) with
+     the instance stopped; ADS restarts a stopped instance within seconds, so afterwards `ampinstmgr restart
+     <instance>` makes it read the file, then check the values.
+   - AMP's `admins` setting doesn't reach Factorio 2.x. Admins: `/promote <name>` in the instance's console, or
+     `server-adminlist.json` written before the first start.
+   - Versions: AMP installs Factorio's current stable release, and players must match it (Steam keeps them on
+     it). Saves convert on load; **mods must be built for the same major.minor version**. The 2.1 mods came from the
+     mod portal (downloaded by the Young admin), checked against the portal's published SHA-1 before use.
+
+   | Server | Instance | From | Game port, RCON | Factorio, mods | Allowlist, admin | State |
+   | --- | --- | --- | --- | --- | --- | --- |
+   | `factorio-7x` | `factorio-7x01` | `FactorioAaron01`, `default.zip` (2.0.77) | `34198/udp`, `27102` | 2.1.25; Space Age, AAI Containers 0.4.0, AAI Loaders 0.3.0, Better Ammo Better Range 1.2.2, Lawn Mower 0.2.2 | the Young admin; admin the same | Runs; LAN test passed 2026-11-28 (save loaded, mods synced). Name `factorio-7x` → `games` created. Forward: to do |
+   | `factorio-314` | | `Factorio31401`, `_autosave3` | `34197/udp`, `27101` | same | the Young and Porter admins; admin the Young admin | Next |
 5. **Later:** ARK ASE, as another instance.
 
 ## Household DNS

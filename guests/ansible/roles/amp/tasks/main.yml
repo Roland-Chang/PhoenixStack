@@ -222,3 +222,12 @@
     enabled: true
     state: started
   when: not (ansible_check_mode and amp_repo is changed)
+
+# --- Helpers for the imports --------------------------------------------------------------------------
+- name: Helper that sets an AMP Factorio instance's stored settings (imports, L5i step 4)
+  ansible.builtin.copy:
+    src: amp-factorio-settings
+    dest: /usr/local/sbin/amp-factorio-settings
+    owner: root
+    group: root
+    mode: "0755"

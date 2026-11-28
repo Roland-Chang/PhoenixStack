@@ -298,7 +298,7 @@ all:
           firewall_in:
             - {port: 8080, proto: tcp, source: docker01}     # AMP panel, through the Services Traefik
             - {port: 19132, proto: udp, source: any}         # mc-314 (Minecraft Bedrock)
-            - {port: 19134, proto: udp, source: any}         # mc-peaceful (Minecraft Bedrock)
+            - {port: 19134, proto: udp, source: any}         # mc-survival (Minecraft Bedrock)
             - {port: 34197, proto: udp, source: any}         # factorio-314
             - {port: 34198, proto: udp, source: any}         # factorio-7x
             - {port: 7777, proto: udp, source: any}          # satisfactory (game)
