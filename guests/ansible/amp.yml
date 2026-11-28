@@ -1,0 +1,10 @@
+# Game servers (L5i): amp01. CubeCoders AMP, natively (role amp). Run after site.yml has set up the
+# guest. Always with --check --diff first.
+#
+#   apb amp.yml --check --diff
+#   apb amp.yml
+
+- name: Game servers
+  hosts: amp01
+  roles:
+    - amp

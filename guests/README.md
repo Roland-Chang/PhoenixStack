@@ -1427,7 +1427,11 @@ pointing them at `home` too keeps `443` working if the address ever changes (a s
 2. **Build:** ~~inventory entry, `tf plan`/`apply`, `site.yml`~~ done 2026-11-28 (8 cores, 47 GiB visible, data disk
    `sdb` 128 GB not yet formatted; repeat `site.yml` after the first reboot `changed=0`; second `tf plan` no changes;
    from `amp01`, pve01, the NAS, the iDRAC, `docker01`, `dns01`, `authentik01`, `pgsql01`, `ai01` and the Young admin
-   workstation all closed, the internet open; Pi-hole answers `amp01.int`). Then `amp.yml` (AMP installed and licensed, panel
+   workstation all closed, the internet open; Pi-hole answers `amp01.int`). `amp.yml` phase 1 done the same day (role `amp`):
+   data disk ext4 `ampdata` at `/home/amp` (user `amp`, `0750`); i386 and the 32-bit libraries for SteamCMD;
+   CubeCoders' repository `https://cdn-repo.c7rs.com/` suite `debian/` (flat; getamp.sh adds `aarch64/` on ARM only),
+   key fingerprint `50ED69D7E73CBCF4FB97910C33FB60CD1A773489` pinned (expires 2028-08); `ampinstmgr` 2.8.0.10;
+   repeat run `changed=0`. Debian 13 is supported (getamp.sh, read 2026-11-28). Phase 2: (AMP installed and licensed, panel
    off the internet). Checked: static address, `8080` reachable only from `docker01`, nothing in Services or
    Management reachable from `amp01`.
 3. **Panel and DNS:** route `amp` on `docker01`; UDM rule `docker01 -> amp01 (AMP panel)`; dynamic DNS updater;

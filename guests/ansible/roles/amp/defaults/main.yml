@@ -1,0 +1,43 @@
+# CubeCoders AMP on amp01 (L5i), installed natively from CubeCoders' apt repository, the way their
+# installer (getamp.sh, read 2026-11-28) does it on Debian 13, without the installer itself.
+
+# AMP's system user. Its home is the data disk: AMP keeps its instances, the games and their
+# backups in the user's home (~/.ampdata).
+amp_user: amp
+amp_home: /home/amp
+
+# The data disk (Terraform data_disk_gb), mounted at amp_home before the user is created.
+amp_data_disk: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1
+amp_data_label: ampdata
+
+# CubeCoders' repository (a flat repository: suite "debian/", no components) and signing key. The
+# aarch64/ suffix getamp.sh adds is for ARM machines only.
+amp_repo_url: https://cdn-repo.c7rs.com/
+amp_key_url: https://cdn-repo.c7rs.com/archive.key
+# CubeCoders' signing key (RSA 4096, 2018; expires 2028-08). The downloaded key must match.
+amp_key_fingerprint: 50ED69D7E73CBCF4FB97910C33FB60CD1A773489
+amp_key_path: /etc/apt/keyrings/cubecoders.asc
+
+# What getamp.sh installs on Debian 13 besides AMP itself (its PREREQ_PACKAGES, without the ones for
+# its own prompts and QR codes). AMP is a .NET application and needs ICU.
+amp_packages:
+  - ca-certificates
+  - gnupg
+  - python3-debian
+  - jq
+  - git
+  - unzip
+  - wget
+  - libicu76
+
+# 32-bit libraries for SteamCMD games (Satisfactory, ARK): getamp.sh's LIB32_PACKAGES for Debian 13.
+amp_lib32_packages:
+  - libgcc-s1:i386
+  - libstdc++6:i386
+  - zlib1g:i386
+  - libncurses6:i386
+  - libbz2-1.0:i386
+  - libtinfo6:i386
+  - libcurl3t64-gnutls:i386
+  - libsdl2-2.0-0:i386
+  - libasound2t64

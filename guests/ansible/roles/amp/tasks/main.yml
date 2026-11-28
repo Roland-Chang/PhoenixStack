@@ -1,0 +1,124 @@
+# CubeCoders AMP, natively (L5i): the data disk as AMP's home, the 32-bit libraries SteamCMD games
+# need, and AMP's instance manager (ampinstmgr) from CubeCoders' apt repository.
+# Not yet: the ADS instance (licence, admin login, start at boot). That comes once ampinstmgr's own
+# help has been read on amp01 (guests/README.md, L5i step 2).
+# Not used: AMP's per-instance containers (the docker group is root on the VM; the VM is the isolation
+# boundary) and its ampfirewall units (the Proxmox firewall and the UDM decide what reaches amp01).
+
+# --- Data disk -------------------------------------------------------------------------------------
+- name: AMP data disk is there (Terraform data_disk_gb)
+  ansible.builtin.stat:
+    path: "{{ amp_data_disk }}"
+  register: amp_disk
+  failed_when: not amp_disk.stat.exists
+
+- name: Filesystem on the data disk (only if it has none)
+  community.general.filesystem:
+    dev: "{{ amp_data_disk }}"
+    fstype: ext4
+    opts: -L {{ amp_data_label }}
+    resizefs: true
+
+- name: Data disk at AMP's home (before the user is created)
+  ansible.posix.mount:
+    path: "{{ amp_home }}"
+    src: LABEL={{ amp_data_label }}
+    fstype: ext4
+    opts: defaults,noatime
+    state: mounted
+
+# --- AMP's user --------------------------------------------------------------------------------------
+- name: AMP's system user (home on the data disk; no password, admins reach it with sudo)
+  ansible.builtin.user:
+    name: "{{ amp_user }}"
+    home: "{{ amp_home }}"
+    shell: /bin/bash
+    create_home: true
+    password: "!"
+
+- name: AMP's home belongs to it, and only to it
+  ansible.builtin.file:
+    path: "{{ amp_home }}"
+    state: directory
+    owner: "{{ amp_user }}"
+    group: "{{ amp_user }}"
+    mode: "0750"
+  # A dry run hasn't created the user yet.
+  when: not ansible_check_mode
+
+# --- Packages ----------------------------------------------------------------------------------------
+- name: Tools and libraries AMP needs
+  ansible.builtin.apt:
+    name: "{{ amp_packages }}"
+    state: present
+
+- name: 32-bit architecture (SteamCMD)
+  ansible.builtin.command: dpkg --print-foreign-architectures
+  register: amp_foreign_arch
+  changed_when: false
+  check_mode: false
+
+- name: Add i386
+  ansible.builtin.command: dpkg --add-architecture i386
+  when: "'i386' not in amp_foreign_arch.stdout_lines"
+  register: amp_i386
+  changed_when: true
+
+- name: 32-bit libraries for SteamCMD games (Satisfactory, ARK)
+  ansible.builtin.apt:
+    name: "{{ amp_lib32_packages }}"
+    state: present
+    update_cache: "{{ amp_i386 is changed }}"
+  # A dry run hasn't added i386 (the step above is skipped in check mode), so apt can't find the packages.
+  when: not (ansible_check_mode and 'i386' not in amp_foreign_arch.stdout_lines)
+
+# --- CubeCoders' repository and ampinstmgr ----------------------------------------------------------
+- name: Keyring folder
+  ansible.builtin.file:
+    path: "{{ amp_key_path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Is CubeCoders' signing key there?
+  ansible.builtin.stat:
+    path: "{{ amp_key_path }}"
+  register: amp_key_file
+
+# Downloaded once; its fingerprint is pinned and checked below (as Plex's, role plex).
+- name: CubeCoders' signing key (downloaded once)
+  ansible.builtin.get_url:
+    url: "{{ amp_key_url }}"
+    dest: "{{ amp_key_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: not amp_key_file.stat.exists
+
+- name: The key is CubeCoders' (fingerprint {{ amp_key_fingerprint }})
+  ansible.builtin.command: gpg --show-keys --with-colons {{ amp_key_path }}
+  register: amp_key_check
+  changed_when: false
+  check_mode: false
+  failed_when: >-
+    amp_key_check.rc != 0 or
+    ('fpr:::::::::' ~ amp_key_fingerprint ~ ':') not in amp_key_check.stdout
+  when: amp_key_file.stat.exists or not ansible_check_mode
+
+- name: CubeCoders' apt repository
+  ansible.builtin.deb822_repository:
+    name: cubecoders
+    types: deb
+    uris: "{{ amp_repo_url }}"
+    suites: debian/
+    architectures: amd64
+    signed_by: "{{ amp_key_path }}"
+  register: amp_repo
+
+- name: AMP's instance manager (ampinstmgr; AMP keeps the instances themselves up to date)
+  ansible.builtin.apt:
+    name: ampinstmgr
+    state: present
+    update_cache: "{{ amp_repo is changed }}"
+  when: not (ansible_check_mode and amp_repo is changed)
