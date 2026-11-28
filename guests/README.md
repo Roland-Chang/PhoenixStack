@@ -1496,6 +1496,66 @@ the address changes.
    | `factorio-314` | `factorio-31401` | `Factorio31401`, `_autosave3` (copied as `default.zip`) | `34197/udp`, `27101` | same | the Young and Porter admins; admin the Young admin (admin list written before the first start) | **Live 2026-11-28.** Save loaded, migrations applied; LAN test passed; name `factorio-314` → `games`; UDM forward `34197/udp`. The Porter admin's first join (confirms his username): to do |
 5. **Later:** ARK ASE, as another instance.
 
+## Updating apps
+
+**Designed 2026-11-28 (decision 14), not built yet.** Apps get updates by tier: the ones that hold little of value
+update themselves weekly; the ones holding people's data, or everyone's login, stay pinned and are updated by hand,
+after a weekly notice says a new version is out.
+
+| Tier | Apps (host) | How they update | Why |
+| --- | --- | --- | --- |
+| **Auto** (was "low") | IT-Tools (`docker02`), cloudflare-ddns, MeTube, autobrr (`docker01`) | Weekly, by themselves, on a release channel | No data worth a restore; a bad version is undone in minutes |
+| **Auto** (was "medium") | Sonarr, Radarr, SABnzbd, Libation, LibraForge (`docker01`) | Weekly, by themselves, on a release channel | Own data, but rarely broken by an update; each keeps its own backups. Sonarr follows **v5 nightlies** (`develop`): its database can't go back to v4 stable (chosen 2026-11-28) |
+| **Pinned** | Immich, Audiobookshelf, Mealie (`docker02`); Authentik, Traefik (both hosts); n8n, Open WebUI (`docker01`); Ollama, llama-server (`ai01`) | By hand: the weekly notice, release notes, staging where data matters ([decision 11](#staging)), then the new pin in git | People's photos, books and recipes; everyone's login and every route; n8n and Open WebUI migrate their databases on `pgsql01`, and n8n runs the lab report |
+| Not apps | PostgreSQL, Debian, Docker itself | `patch.yml`, weekly ([Guest patching](#guest-patching)) | Unchanged |
+| Not apps | The game servers (`amp01`) | AMP's Update and Start ([L5i](#l5i-game-servers-amp01)) | Players' clients force the version |
+
+### Auto tier (sketch)
+
+- **Inventory:** in `apps_catalog`, an app gets `update: auto` and a `channel`: the image tag it follows (`latest`,
+  a major-version tag like `5`, or `develop` for Sonarr). Its compose file uses `image:<channel>` instead of a pin.
+- **When:** in the weekly window, `patch.yml` (after the hosts' own patching) runs role `apps` for the auto-tier
+  stacks with `pull: always`. Each stack waits for its health check, as on any deploy.
+- **Rollback:** before pulling, the running image's digest is written to `/opt/stacks/<app>/.previous-image`. Undo =
+  set that digest as the app's `channel` (`latest@sha256:…`) and apply; the old image is still on the host
+  (`docker image prune` runs only for images older than 30 days).
+- **Report:** `patch.yml` writes what changed (app, old → new digest and version label, health) to a file the lab
+  report collector reads, so the next morning's email lists it. A stack that doesn't come back healthy is a problem
+  in that report.
+
+### Pinned tier: the weekly notice (sketch of option A)
+
+A weekly n8n workflow, through the lab report's path (n8n on `docker01`, `gpt-oss-120b` on `ai01`, email to
+`alerts@`), on Monday mornings, before the weekly window:
+
+```
+role apps / traefik / authentik / ai          n8n "Pinned versions" (weekly, Monday 06:00 UTC)
+   write pins.json  ─────────────────────►    read pins.json
+   (app, image, pin, tag pattern,             for each: registry tags (Docker Hub, GHCR, lscr.io)
+    release-notes URL, tier)                  or GitHub releases → newest stable that matches the pattern
+                                              newer than the pin? → fetch its release notes
+                                              gpt-oss-120b: "breaking changes, migrations, security" per app
+                                              email: table (app, pinned, newest, days behind) + the notes
+```
+
+- **pins.json** is written by the roles that hold the pins (one entry per pinned image, on the host's n8n data
+  folder for `docker01`'s own, and gathered by Ansible for the others), so the list can't drift from what's deployed.
+- **Facts decide, the model only summarises** (as in the lab report): "behind" and "security release" come from the
+  registry and the release's own labels; the model condenses the release notes, nothing else.
+- **Quiet when current:** no email when every pin is current; a version more than 60 days behind, or a release
+  marked security, goes to the top.
+- Nothing installs from this: it's a notice. The update itself stays the hand procedure below.
+
+### Updating a pinned app (by hand)
+
+1. Read the release notes from the version pinned now to the new one (all versions in between).
+2. Data that matters (Immich, Audiobookshelf, Mealie, Authentik): try it on staging first ([Staging](#staging)).
+   Authentik after a major version: also the [restore rehearsal](#restore-rehearsal).
+3. Change the pin in git, `apb docker.yml -l <host> --check --diff` (or the app's own playbook), apply in the weekly
+   window, check the app, commit.
+4. Rollback: the old pin back; if the new version migrated a database, the backup from before (the app's own, or the
+   nightly dump on `pgsql01`).
+
 ## Household DNS
 
 **Started 2026-11-22** on the Young LAN; watching it for a day before the other networks.
@@ -1640,6 +1700,11 @@ Each keeps its number: code comments and the other docs refer to them ("decision
     top. **Admins never log in with Google**, only with their password and a YubiKey (the exception to L5e's MFA
     for every account).
   - **Microsoft 365 isn't used for user logins** (decided 2026-11-23): removed from Audiobookshelf at its switch.
+- **14. Apps update by tier** (decided 2026-11-28, [Updating apps](#updating-apps); not built yet). Apps with little
+  of value (IT-Tools, cloudflare-ddns, MeTube, autobrr) and the admin apps (Sonarr, Radarr, SABnzbd, Libation,
+  LibraForge) follow a release channel and update themselves weekly in the patch window. Apps with people's data or
+  everyone's login stay pinned (decision 11), with a weekly notice of new versions by n8n. n8n and Open WebUI are
+  pinned: their updates migrate databases on `pgsql01`.
 
 Settled 2026-11-20: Terraform state (local, with a 1Password copy), guest patching (automatic security updates,
 the rest weekly), mgmt back to `/24`, three zones (mgmt VLAN 10, Services VLAN 100, DMZ VLAN 200), the archived
