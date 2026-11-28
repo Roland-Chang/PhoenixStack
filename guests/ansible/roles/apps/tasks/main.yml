@@ -110,6 +110,16 @@
     label: "{{ item.stack.name }}"
   when: not docker_dry_new and not (ansible_check_mode and item.changed)
 
+# Settings that tie an app to this environment (apps_catalog `settings`), after the stacks run: the apps write
+# their config files at their first start.
+- name: App settings in code
+  ansible.builtin.include_tasks: settings.yml
+  loop: "{{ apps_stacks | rejectattr('staging') | selectattr('app', 'in', apps_catalog | dict2items | selectattr('value.settings', 'defined') | map(attribute='key') | list) | list }}"
+  loop_control:
+    loop_var: stack
+    label: "{{ stack.name }}"
+  when: not docker_dry_new
+
 # An app taken out of `apps` (or `apps_staging`) is not stopped or deleted here: its folder holds its data.
 # This only reports it; the steps are in guests/README.md, "Removing an app". (traefik: role traefik.)
 - name: Stack folders on the host

@@ -1,0 +1,110 @@
+# One app's settings from apps_catalog (defaults/main.yml, `settings`), included per stack by main.yml.
+# Config files: a probe first (check mode, so a dry run shows the difference), then, only if something
+# differs: stop the app, edit the file, start it again (an app may rewrite its file from memory while it
+# runs). Database settings: through the app's API, from inside its container, so its API key stays there.
+
+- name: "{{ stack.name }}: its settings"
+  ansible.builtin.set_fact:
+    apps_set: "{{ apps_catalog[stack.app].settings }}"
+    apps_set_dir: "{{ apps_dir }}/{{ stack.name }}"
+    # ini settings as a flat list: [{section, option, value}]
+    apps_set_ini: >-
+      {%- set out = [] -%}
+      {%- for section, options in (apps_catalog[stack.app].settings.ini | default({})).items() -%}
+      {%- for option, value in options.items() -%}
+      {%- set _ = out.append({'section': section, 'option': option, 'value': value}) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: "{{ stack.name }}: config.xml settings differ?"
+  ansible.builtin.lineinfile:
+    path: "{{ apps_set_dir }}/config/config.xml"
+    regexp: '^\s*<{{ item.key }}>.*</{{ item.key }}>\s*$'
+    line: "  <{{ item.key }}>{{ item.value }}</{{ item.key }}>"
+    insertbefore: '^</Config>'
+  loop: "{{ (apps_set.xml | default({})) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  check_mode: true
+  register: apps_set_xml_probe
+
+- name: "{{ stack.name }}: {{ stack.app }}.ini settings differ?"
+  community.general.ini_file:
+    path: "{{ apps_set_dir }}/config/{{ stack.app }}.ini"
+    section: "{{ item.section }}"
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+  loop: "{{ apps_set_ini }}"
+  loop_control:
+    label: "[{{ item.section }}] {{ item.option }}"
+  check_mode: true
+  register: apps_set_ini_probe
+
+- name: "{{ stack.name }}: change its files (the app stopped meanwhile)"
+  when:
+    - not ansible_check_mode
+    - (apps_set_xml_probe.results | selectattr('changed') | list
+       + apps_set_ini_probe.results | selectattr('changed') | list) | length > 0
+  block:
+    - name: "{{ stack.name }}: stop"
+      ansible.builtin.command:
+        argv: [docker, compose, --project-directory, "{{ apps_set_dir }}", stop]
+      changed_when: true
+
+    - name: "{{ stack.name }}: config.xml settings"
+      ansible.builtin.lineinfile:
+        path: "{{ apps_set_dir }}/config/config.xml"
+        regexp: '^\s*<{{ item.key }}>.*</{{ item.key }}>\s*$'
+        line: "  <{{ item.key }}>{{ item.value }}</{{ item.key }}>"
+        insertbefore: '^</Config>'
+      loop: "{{ (apps_set.xml | default({})) | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: "{{ stack.name }}: {{ stack.app }}.ini settings"
+      community.general.ini_file:
+        path: "{{ apps_set_dir }}/config/{{ stack.app }}.ini"
+        section: "{{ item.section }}"
+        option: "{{ item.option }}"
+        value: "{{ item.value }}"
+      loop: "{{ apps_set_ini }}"
+      loop_control:
+        label: "[{{ item.section }}] {{ item.option }}"
+  always:
+    - name: "{{ stack.name }}: start, wait until healthy"
+      community.docker.docker_compose_v2:
+        project_src: "{{ apps_set_dir }}"
+        state: present
+        wait: true
+        wait_timeout: 300
+
+# The *arr apps keep some settings in their database (/api/v3/config/host). Read, compare and write inside the
+# container (jq is in LinuxServer's images); only setting names are printed, never values from the app.
+- name: "{{ stack.name }}: database settings (API)"
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -e
+      - "WANT={{ apps_set.api.host | to_json }}"
+      - -e
+      - "DRY={{ '1' if ansible_check_mode else '0' }}"
+      - "{{ stack.name }}"
+      - sh
+      - -c
+      - |
+        set -e
+        K=$(sed -n 's:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p' /config/config.xml)
+        U=http://localhost:{{ apps_set.api.port }}/api/v3/config/host
+        CUR=$(curl -fsS -H "X-Api-Key: $K" "$U")
+        DIFF=$(printf '%s' "$CUR" | jq -r --argjson w "$WANT" '. as $c | [$w | to_entries[] | select(.value != $c[.key]) | .key] | join(" ")')
+        if [ -z "$DIFF" ]; then echo "unchanged"; exit 0; fi
+        if [ "$DRY" = 1 ]; then echo "would change: $DIFF"; exit 0; fi
+        printf '%s' "$CUR" | jq -c --argjson w "$WANT" '. + $w' \
+          | curl -fsS -o /dev/null -X PUT -H "X-Api-Key: $K" -H "Content-Type: application/json" --data-binary @- "$U"
+        echo "changed: $DIFF"
+  register: apps_set_api
+  changed_when: apps_set_api.stdout is match('(changed|would change)')
+  check_mode: false
+  when: apps_set.api is defined

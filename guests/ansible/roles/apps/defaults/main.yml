@@ -29,6 +29,14 @@ apps_media_downloads: "/mnt/nas/media/###Downloads"
 #   env_op           secrets for the stack's .env (root only): {VARIABLE: "op://..."}, read from 1Password
 #                    the first time only (dry runs never read them); env_op_staging for a staging copy.
 #                    To rotate: change it in 1Password, delete the .env on the guest, run again.
+#   settings         settings that tie the app to this environment (decided 2026-11-28; guests/README.md,
+#                    "App settings in code"), applied after every deploy, only where they differ:
+#                      xml:  {Key: value} lines in config/config.xml (the *arr apps: one setting per line)
+#                      ini:  {section: {option: value}} in config/<app>.ini (SABnzbd)
+#                      api:  {port, host: {field: value}}: the *arr apps' /api/v3/config/host (settings kept
+#                            in their database), changed from inside the container (its API key stays there)
+#                    A file setting stops the app, edits the file, starts it. A dry run lists what differs.
+#                    The app's content (libraries, indexers, profiles, users) is data, restored from backups.
 apps_catalog:
   # Audiobookshelf. Same paths inside the container as on docker-temp (its database stores them).
   # Audiobooks read-only from the NAS (Media); podcasts read-write on the NAS share Podcasts (they're
@@ -72,16 +80,36 @@ apps_catalog:
     folders: [config]
     version: "develop-5.0.0.2941-ls208"   # Sonarr v5, nightly branch; to stable later, through staging
     port: 8989
+    settings:
+      xml:
+        AuthenticationMethod: External              # Authentik's forward-auth in front (route sonarr)
+        AllowedHosts: "sonarr,sonarr.{{ domain }}"
+      api:
+        port: 8989
+        host:
+          backupFolder: /config/Backups             # its scheduled backups, inside its data folder
   radarr:
     uid: "{{ apps_media_uid }}"
     folders: [config]
     version: "6.4.4.10685-ls326"
     port: 7878
+    settings:
+      xml:
+        AuthenticationMethod: External              # Authentik's forward-auth in front (route radarr)
+        AllowedHosts: "radarr,radarr.{{ domain }}"
+      api:
+        port: 7878
+        host:
+          backupFolder: /config/Backups             # its scheduled backups, inside its data folder
   sabnzbd:
     uid: "{{ apps_media_uid }}"
     folders: [config]
     version: "5.1.3-ls280"
     port: 8080
+    settings:
+      ini:
+        misc:
+          host_whitelist: "sabnzbd, sabnzbd.{{ domain }}"   # the names it answers to (container, route)
   autobrr:
     uid: "{{ apps_media_uid }}"
     folders: [config]

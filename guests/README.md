@@ -1522,13 +1522,36 @@ rollback quick (the update procedure relies on them).
 
 | App | Its own backups | State (2026-11-28) |
 | --- | --- | --- |
-| Sonarr, Radarr | Scheduled, in `/config/Backups` | Both had `/backup/` (docker-temp's path, not mounted here: scheduled backups went nowhere). Sonarr fixed by the Young admin 2026-11-28; Radarr: to fix the same way (Settings → General → Backups → Folder) |
+| Sonarr, Radarr | Scheduled, in `/config/Backups` | Both had `/backup/` (docker-temp's path, not mounted here: scheduled backups went nowhere). Fixed 2026-11-28 (Sonarr by hand, Radarr by the role); now kept by [App settings in code](#app-settings-in-code) |
 | Audiobookshelf | Nightly 01:30, `metadata/backups` | Running |
 | Immich | Nightly 02:00, database dumps on the NAS share `Immich` (`backups/`) | Running |
 | Mealie | `data/backups`, by hand (Admin → Backups) | None since June 2026 (two from docker-temp). A weekly backup through its API: with decision 14's build |
 | Authentik, n8n, Open WebUI | Nightly dumps on `pgsql01` (06:30 UTC) | Running (n8n and Open WebUI hold data from 2026-11-29's dump on) |
 | autobrr | A database copy before each of its own upgrades | Enough |
 | SABnzbd, Libation, LibraForge, MeTube | None built in | The VM backup only (small configs; Libation's master key is in `config-internal`) |
+
+### App settings in code
+
+Decided and built 2026-11-28. An app's settings come in two kinds:
+
+| Kind | Examples | Where it lives | In a rebuild |
+| --- | --- | --- | --- |
+| Ties the app to this environment | Backup folder, the names it answers to, its login method behind Authentik, URLs, paths | **In code:** `settings` in `apps_catalog` (role `apps`), applied after every deploy | Set by Ansible, on a fresh install too |
+| The app's content, and choices made in it | Libraries, indexers, quality profiles, users, history | In the app's data | Restored from its backups |
+
+Role `apps` (`tasks/settings.yml`) applies three kinds of setting, each only where it differs, and a dry run lists
+the differences (so a change made in an app's UI shows up as drift):
+
+- **`xml`:** lines in the *arr apps' `config/config.xml` (one setting per line, so no XML library is needed).
+- **`ini`:** options in `config/<app>.ini` (SABnzbd).
+- **`api`:** the *arr apps' `/api/v3/config/host` (settings kept in their database), read, compared and written
+  from inside the container with `jq`: the app's API key never leaves it, and only setting names are printed.
+
+A file setting stops the app, edits the file and starts it again (an app may rewrite its file from memory while it
+runs); an API setting changes it live. Now in code: Sonarr and Radarr `AuthenticationMethod` External,
+`AllowedHosts` (`<app>,<app>.int.phoenixstack.net`), `backupFolder` `/config/Backups`; SABnzbd `host_whitelist`
+(`sabnzbd, sabnzbd.int.phoenixstack.net`; the old `dl.phoenixstack.net` dropped). First run 2026-11-28: Radarr's
+backup folder and SABnzbd's names changed, everything else already matched; repeat run `changed=0`.
 
 ### Auto tier (sketch)
 
