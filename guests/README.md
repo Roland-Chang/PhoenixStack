@@ -182,7 +182,7 @@ NAS-only rule when that system retires (REBUILD_STATE item 9).
 | DMZ `plex01` | Management | NAS file sharing (`445` or NFS) to `10.101.0.101`, read-only share access | `plex01 -> NAS (SMB)` (2026-11-26): TCP `445` to `10.101.0.101`, IPv4; its NAS user reads `Media` only. Checked live from `plex01`: `445` open, pve01's GUI and PostgreSQL closed |
 | Services `docker01` | Management | NAS file sharing to `10.101.0.101` | Not yet |
 | Management `pve01` | Services `docker01` | `443`, for one path: n8n's `/webhook/` (the nightly lab report; Traefik `open_paths` lets only pve01 use it, n8n checks a secret header) | `pve01 -> docker01 (lab report)` (2026-11-28; its return rule matches replies only). Checked from `pve01`: `/webhook/` reaches n8n; n8n's editor, API, test webhooks and `openwebui` answer `403`; `docker01`'s SSH closed |
-| Services `docker01` | DMZ `amp01` | AMP's panel (`8080`), for the route `amp.int.phoenixstack.net` (L5i) | Not yet |
+| Services `docker01` | DMZ `amp01` | AMP's panel (`8080`), for the route `amp.int.phoenixstack.net` (L5i) | `docker01 -> amp01 (AMP panel)` (2026-11-28, the Young admin). Checked from `docker01`: `8080` answers, `amp01`'s SSH closed |
 | Services | DMZ | Nothing else (add monitoring later, by port) | Nothing |
 | Services, DMZ | Management, client LANs | Nothing else | Nothing |
 
@@ -1437,11 +1437,13 @@ pointing them at `home` too keeps `443` working if the address ever changes (a s
    lifetime), start at boot through AMP's `ampinstmgr.service` (stop timeout 720 s); the package's `ampfirewall`
    (local firewall and UPnP sync) and `amptasks` (unused) units off. The role needs `acl` (Ansible hands files to
    the `amp` user). Checked: panel answers on `amp01` itself and not from an admin laptop (only `docker01` may reach
-   it); repeat run `changed=0`; after a reboot ADS is back by itself. Next, step 3: (AMP installed and licensed, panel
+   it); repeat run `changed=0`; after a reboot ADS is back by itself. Next, step 3:
+3. **Panel and DNS:** ~~route `amp` on `docker01`; UDM rule `docker01 -> amp01 (AMP panel)`~~ done 2026-11-28
+   (Authentik app `AMP`, `authentik Admins` only; Pi-hole name `amp.int`). Checked from an admin laptop: valid
+   certificate; the page and AMP's API redirect to Authentik without a login; repeat runs `changed=0`. Left: AMP's 2FA
+   for `aaron` (the Young admin, in the panel); the dynamic DNS updater; the `home` and `games` records. (AMP installed and licensed, panel
    off the internet). Checked: static address, `8080` reachable only from `docker01`, nothing in Services or
    Management reachable from `amp01`.
-3. **Panel and DNS:** route `amp` on `docker01`; UDM rule `docker01 -> amp01 (AMP panel)`; dynamic DNS updater;
-   the `home` and `games` records.
 4. **Import, one game at a time:** create the instance, stop it, copy in the world or save, and set its settings
    (Bedrock: `level-name`, `allow-list`, `online-mode`, the allow list and permissions; Factorio: the save,
    `server-settings.json`, admin list and whitelist; Satisfactory: the `.sav`, then the server claimed with an admin

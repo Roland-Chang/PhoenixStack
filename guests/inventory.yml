@@ -222,6 +222,10 @@ all:
               # report"). n8n checks the secret header; nothing else on n8n is open.
               open_paths:
                 - {path: /webhook/, from: ["10.101.0.11/32"], comment: "pve01's lab report"}
+            # AMP's panel on amp01 (L5i), admins only: Authentik first, then AMP's own login (2FA). UDM rule
+            # "docker01 -> amp01 (AMP panel)", TCP 8080; amp01 accepts 8080 from docker01 only. Address
+            # typed out, as for auth below.
+            - {name: amp, url: "http://10.101.2.51:8080", admin_only: true, authentik: true, title: AMP}
             # authentik01's address typed out: other guests' roles read these routes (the authentik
             # role builds its apps from them), and there a {{ hostvars[...] }} reference can't resolve.
             - {name: auth, url: "https://10.101.1.41:9443", self_signed: true}
