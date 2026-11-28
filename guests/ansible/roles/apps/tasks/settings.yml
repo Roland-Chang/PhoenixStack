@@ -16,6 +16,14 @@
       {%- endfor -%}
       {%- endfor -%}
       {{ out }}
+    apps_set_ini_secret: >-
+      {%- set out = [] -%}
+      {%- for section, options in (apps_catalog[stack.app].settings.ini_secret | default({})).items() -%}
+      {%- for option, value in options.items() -%}
+      {%- set _ = out.append({'section': section, 'option': option, 'value': value}) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ out }}
 
 - name: "{{ stack.name }}: config.xml settings differ?"
   ansible.builtin.lineinfile:
@@ -41,11 +49,32 @@
   check_mode: true
   register: apps_set_ini_probe
 
+# Options holding a secret: no diff, no values in the output (only that one differs).
+- name: "{{ stack.name }}: {{ stack.app }}.ini secret settings differ?"
+  community.general.ini_file:
+    path: "{{ apps_set_dir }}/config/{{ stack.app }}.ini"
+    section: "{{ item.section }}"
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+  loop: "{{ apps_set_ini_secret }}"
+  loop_control:
+    label: "[{{ item.section }}] {{ item.option }}"
+  check_mode: true
+  diff: false
+  no_log: true
+  register: apps_set_ini_secret_probe
+
+- name: "{{ stack.name }}: secret settings that differ (names only)"
+  ansible.builtin.debug:
+    msg: "{{ apps_set_ini_secret_probe.results | selectattr('changed') | map(attribute='item') | map(attribute='option') | list }}"
+  when: apps_set_ini_secret | length > 0
+
 - name: "{{ stack.name }}: change its files (the app stopped meanwhile)"
   when:
     - not ansible_check_mode
     - (apps_set_xml_probe.results | selectattr('changed') | list
-       + apps_set_ini_probe.results | selectattr('changed') | list) | length > 0
+       + apps_set_ini_probe.results | selectattr('changed') | list
+       + apps_set_ini_secret_probe.results | selectattr('changed') | list) | length > 0
   block:
     - name: "{{ stack.name }}: stop"
       ansible.builtin.command:
@@ -71,6 +100,18 @@
       loop: "{{ apps_set_ini }}"
       loop_control:
         label: "[{{ item.section }}] {{ item.option }}"
+
+    - name: "{{ stack.name }}: {{ stack.app }}.ini secret settings"
+      community.general.ini_file:
+        path: "{{ apps_set_dir }}/config/{{ stack.app }}.ini"
+        section: "{{ item.section }}"
+        option: "{{ item.option }}"
+        value: "{{ item.value }}"
+      loop: "{{ apps_set_ini_secret }}"
+      loop_control:
+        label: "[{{ item.section }}] {{ item.option }}"
+      diff: false
+      no_log: true
   always:
     - name: "{{ stack.name }}: start, wait until healthy"
       community.docker.docker_compose_v2:

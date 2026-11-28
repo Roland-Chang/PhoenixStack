@@ -33,6 +33,7 @@ apps_media_downloads: "/mnt/nas/media/###Downloads"
 #                    "App settings in code"), applied after every deploy, only where they differ:
 #                      xml:  {Key: value} lines in config/config.xml (the *arr apps: one setting per line)
 #                      ini:  {section: {option: value}} in config/<app>.ini (SABnzbd)
+#                      ini_secret: the same, for options whose old value must never be printed (no diff)
 #                      api:  {port, host: {field: value}}: the *arr apps' /api/v3/config/host (settings kept
 #                            in their database), changed from inside the container (its API key stays there)
 #                    A file setting stops the app, edits the file, starts it. A dry run lists what differs.
@@ -110,6 +111,12 @@ apps_catalog:
       ini:
         misc:
           host_whitelist: "sabnzbd, sabnzbd.{{ domain }}"   # the names it answers to (container, route)
+      # Its own login cleared (2026-11-28): Authentik's forward-auth in front is the login, as for the *arr apps.
+      # SABnzbd writes an empty value as "".
+      ini_secret:
+        misc:
+          username: '""'
+          password: '""'
   autobrr:
     uid: "{{ apps_media_uid }}"
     folders: [config]

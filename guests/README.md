@@ -1550,7 +1550,9 @@ the differences (so a change made in an app's UI shows up as drift):
 A file setting stops the app, edits the file and starts it again (an app may rewrite its file from memory while it
 runs); an API setting changes it live. Now in code: Sonarr and Radarr `AuthenticationMethod` External,
 `AllowedHosts` (`<app>,<app>.int.phoenixstack.net`), `backupFolder` `/config/Backups`; SABnzbd `host_whitelist`
-(`sabnzbd, sabnzbd.int.phoenixstack.net`; the old `dl.phoenixstack.net` dropped). First run 2026-11-28: Radarr's
+(`sabnzbd, sabnzbd.int.phoenixstack.net`; the old `dl.phoenixstack.net` dropped) and its own login empty
+(`username`, `password` = `""`; Authentik is its login). Options holding a secret go under `ini_secret`: no diff,
+and the dry run names only the options that differ, never their values. First run 2026-11-28: Radarr's
 backup folder and SABnzbd's names changed, everything else already matched; repeat run `changed=0`.
 
 ### Auto tier (sketch)
