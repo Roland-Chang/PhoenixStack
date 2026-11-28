@@ -1375,7 +1375,7 @@ host's own schedule (`/etc/cron.d/phoenix-zfs-maintenance`: second Sunday, 13:24
 
 ## L5i: Game servers (`amp01`)
 
-**Designed 2026-11-28, not built.** Replaces AMP-TEMP (lxc `100`, deleted 2026-11-23; its backups are kept: on
+**Designed 2026-11-28. VM built the same day** (Terraform, baseline, DNS name `amp01.int`); AMP not installed yet. Replaces AMP-TEMP (lxc `100`, deleted 2026-11-23; its backups are kept: on
 `pbs-local`, and the Protected `lxc-100-2026_11_12-19_32_20` on `nas-dump`). Decided by the Young admin the same
 day:
 
@@ -1424,7 +1424,10 @@ pointing them at `home` too keeps `443` working if the address ever changes (a s
 ### Steps (each dry-run first)
 
 1. **Prepare** (the Young admin): game data backups at hand; the dynamic DNS token in 1Password.
-2. **Build:** inventory entry, `tf plan`/`apply`, `site.yml`, then `amp.yml` (AMP installed and licensed, panel
+2. **Build:** ~~inventory entry, `tf plan`/`apply`, `site.yml`~~ done 2026-11-28 (8 cores, 47 GiB visible, data disk
+   `sdb` 128 GB not yet formatted; repeat `site.yml` after the first reboot `changed=0`; second `tf plan` no changes;
+   from `amp01`, pve01, the NAS, the iDRAC, `docker01`, `dns01`, `authentik01`, `pgsql01`, `ai01` and the Young admin
+   workstation all closed, the internet open; Pi-hole answers `amp01.int`). Then `amp.yml` (AMP installed and licensed, panel
    off the internet). Checked: static address, `8080` reachable only from `docker01`, nothing in Services or
    Management reachable from `amp01`.
 3. **Panel and DNS:** route `amp` on `docker01`; UDM rule `docker01 -> amp01 (AMP panel)`; dynamic DNS updater;

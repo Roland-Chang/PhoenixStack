@@ -273,6 +273,33 @@ all:
         vlan: 200
         gateway: 10.101.2.254
       hosts:
+        # Game servers (L5i, designed 2026-11-28): AMP, natively, its instances on the data disk
+        # (/home/amp). Game ports from anywhere; AMP's panel (8080) only from docker01, whose Services
+        # Traefik serves it as amp.int behind Authentik. Memory on node 1 (node 0 is ai01's).
+        amp01:
+          kind: vm
+          vmid: 10501
+          mac: "02:aa:bb:cc:05:01"
+          ip: 10.101.2.51
+          # 8 cores, 48 GiB: Bedrock 2x 2-4 GiB, Factorio 2x 2-4 GiB, Satisfactory 12-16 GiB, ARK ASE
+          # 8-12 GiB later. x86-64-v4: Factorio's simulation runs on one thread.
+          cores: 8
+          cpu_type: x86-64-v4
+          memory: 49152
+          numa_node: 1
+          disk_gb: 32
+          data_disk_gb: 128
+          storage: nvme
+          description: "Game servers, DMZ: AMP (L5i)"
+          firewall_in:
+            - {port: 8080, proto: tcp, source: docker01}     # AMP panel, through the Services Traefik
+            - {port: 19132, proto: udp, source: any}         # mc-314 (Minecraft Bedrock)
+            - {port: 19134, proto: udp, source: any}         # mc-peaceful (Minecraft Bedrock)
+            - {port: 34197, proto: udp, source: any}         # factorio-314
+            - {port: 34198, proto: udp, source: any}         # factorio-7x
+            - {port: 7777, proto: udp, source: any}          # satisfactory (game)
+            - {port: 7777, proto: tcp, source: any}          # satisfactory (server API)
+            - {port: 8888, proto: tcp, source: any}          # satisfactory (reliable messaging)
         # Docker host for the DMZ (L5f): the public Traefik and the public apps behind it.
         # 443 from Cloudflare only; its routes are public names (routes_domain).
         docker02:
