@@ -154,6 +154,21 @@ apps_catalog:
       DB_POSTGRESDB_PASSWORD: "op://infrastructure/gw2wglvujcbh4bqgl7krn24nsi/password"
       N8N_ENCRYPTION_KEY: "op://infrastructure/u3hhqeapmfjszpay5m5ahmos74/password"
 
+  # Dynamic DNS (L5i): keeps the records that hold the home's WAN address current in Cloudflare. The
+  # zone apex (proxied: every web name is a CNAME to it through the wildcard) and home (DNS-only: the game
+  # names point to it through games). IPv4 only; it never deletes records. No ports, not on the proxy
+  # network: it only calls out, to Cloudflare. Its token may edit DNS in phoenixstack.net only (checked
+  # 2026-11-28). Pinned by digest (Docker Hub, 2026-11-28: the tag 1.18.0 is this digest).
+  cloudflare-ddns:
+    uid: 2013
+    folders: []
+    version: "1.18.0@sha256:345b41895a8846d74c62d30bd27e61101a754f8ab8da10c68115823883803afb"
+    domains: [phoenixstack.net, home.phoenixstack.net]
+    proxied: [phoenixstack.net]
+    # 1Password "(Cloudflare) - DDNS Token".
+    env_op:
+      CLOUDFLARE_API_TOKEN: "op://infrastructure/gnjvb5whbumfty4outq4m4ihki/credential"
+
   # IT-Tools: a static site served by nginx; no data, no settings, no login (public, decided 2026-11-25).
   # The image's nginx starts as root and hands off to its own user, so it keeps the four capabilities
   # that takes; its filesystem is read-only, with temporary folders for nginx's cache and run files.

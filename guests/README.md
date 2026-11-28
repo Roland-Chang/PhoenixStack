@@ -1418,8 +1418,9 @@ other than those listed stay closed.
 **Dynamic DNS.** A small updater on `docker01` keeps one record current: `home.phoenixstack.net` (A, DNS-only) =
 the WAN address. It uses a Cloudflare token of its own, allowed to edit DNS in `phoenixstack.net` only (1Password,
 read at run time). `games.phoenixstack.net` is a CNAME to `home`, and each game name is a CNAME to `games`. To put a
-relay in front later (decision 13), only `games` changes. The proxied web records also hold the WAN address today;
-pointing them at `home` too keeps `443` working if the address ever changes (a separate step).
+relay in front later (decision 13), only `games` changes. The proxied web names also depend on the WAN address:
+the updater keeps that one record (the apex, which the wildcard points to) current as well, so `443` keeps working if
+the address changes.
 
 ### Steps (each dry-run first)
 
@@ -1440,8 +1441,14 @@ pointing them at `home` too keeps `443` working if the address ever changes (a s
    it); repeat run `changed=0`; after a reboot ADS is back by itself. Next, step 3:
 3. **Panel and DNS:** ~~route `amp` on `docker01`; UDM rule `docker01 -> amp01 (AMP panel)`~~ done 2026-11-28
    (Authentik app `AMP`, `authentik Admins` only; Pi-hole name `amp.int`). Checked from an admin laptop: valid
-   certificate; the page and AMP's API redirect to Authentik without a login; repeat runs `changed=0`. Left: AMP's 2FA
-   for `aaron` (the Young admin, in the panel); the dynamic DNS updater; the `home` and `games` records. (AMP installed and licensed, panel
+   certificate; the page and AMP's API redirect to Authentik without a login; repeat runs `changed=0`. AMP's 2FA for
+   `aaron` on (the Young admin, 2026-11-28). **Dynamic DNS done 2026-11-28:** app `cloudflare-ddns` on `docker01`
+   (role `apps`; `favonia/cloudflare-ddns` 1.18.0 by digest, uid `2013`, read-only, no capabilities, no ports, UTC,
+   every 5 minutes, IPv4 only, never deletes). It keeps **two** records at the WAN address: the zone apex
+   `phoenixstack.net` (proxied; the wildcard `*.phoenixstack.net` is a CNAME to it, so every web name follows) and
+   `home.phoenixstack.net` (DNS-only, created by it). `games.phoenixstack.net` = CNAME to `home`, DNS-only (created
+   by hand, through the same token). Both records carry a comment saying what manages them. Checked: Cloudflare's
+   own name servers, 1.1.1.1 and 8.8.8.8 answer `games` → `home` → the WAN address; repeat run `changed=0`. (AMP installed and licensed, panel
    off the internet). Checked: static address, `8080` reachable only from `docker01`, nothing in Services or
    Management reachable from `amp01`.
 4. **Import, one game at a time:** create the instance, stop it, copy in the world or save, and set its settings

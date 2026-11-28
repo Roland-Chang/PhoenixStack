@@ -1,0 +1,32 @@
+# {{ ansible_managed }}
+# Dynamic DNS (role apps, L5i): keeps {{ apps_catalog['cloudflare-ddns'].domains | join(', ') }} at the home's
+# current IPv4 address in Cloudflare. No ports; it only calls out to Cloudflare (its API, and its trace
+# endpoint to learn the address).
+{% set ddns = apps_catalog['cloudflare-ddns'] %}
+name: {{ stack.name }}
+
+services:
+  cloudflare-ddns:
+    image: favonia/cloudflare-ddns:{{ stack.version or ddns.version }}
+    container_name: {{ stack.name }}
+    restart: unless-stopped
+    user: "{{ ddns.uid }}:{{ ddns.uid }}"
+    environment:
+      TZ: {{ timezone }}   # infrastructure, not a user-facing app: UTC
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?no .env}
+      DOMAINS: "{{ ddns.domains | join(',') }}"
+      # Proxied only where listed (the apex, for the web names); home stays DNS-only (the game names).
+      PROXIED: "{{ ddns.proxied | map('regex_replace', '^(.*)$', 'is(\\1)') | join(' || ') }}"
+      IP4_PROVIDER: cloudflare.trace
+      IP6_PROVIDER: none
+      UPDATE_CRON: "@every 5m"
+      # Never remove the records when the container stops (that would take every name down).
+      DELETE_ON_STOP: "false"
+      RECORD_COMMENT: "Managed by cloudflare-ddns on docker01 (PhoenixStack, L5i)"
+      EMOJI: "false"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
