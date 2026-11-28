@@ -1483,6 +1483,9 @@ the address changes.
      update to; a minor-version jump (2.1 → 2.2) needs matching mods before the save loads again.
    - With Update and Start, `ampinstmgr restart <instance>` also starts the game, so files go in first (the game
      not running), settings next, the restart last.
+   - **Reboot test passed 2026-11-28** (both Factorio servers): `amp01` rebooted at 22:42:22 UTC, back at 22:42:50; ADS,
+     both instances ("Startup mode is UpdateAndStart") and both games came back by themselves, both saves loaded and
+     both servers were hosting by about 22:43:15 (about 50 s in all); the data disk and the panel too.
    - Versions: AMP installs Factorio's current stable release, and players must match it (Steam keeps them on
      it). Saves convert on load; **mods must be built for the same major.minor version**. The 2.1 mods came from the
      mod portal (downloaded by the Young admin), checked against the portal's published SHA-1 before use.
