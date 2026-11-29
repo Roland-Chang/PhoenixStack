@@ -49,6 +49,9 @@ ai_ollama_keep_alive: 10m
 # comes as two archives (the programs; CUDA's runtime and cuBLAS), unpacked into one folder. SHA-256s
 # as GitHub publishes them.
 ai_llama_build: b12774
+# The stable release that build is: what the weekly pinned-versions check compares (role pins_check;
+# llama.cpp's daily builds are pre-releases, its stable ones are versioned).
+ai_llama_release: "1.1.0"
 ai_llama_archives:
   - name: "llama-{{ ai_llama_build }}-bin-ubuntu-cuda-13.5-x64.tar.gz"
     sha256: 15ffe2e6ab20d9383d22ce96e1376a05966b343c3b23e8b4294a602318b5274f

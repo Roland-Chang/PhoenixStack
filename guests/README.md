@@ -1568,7 +1568,7 @@ the address changes.
 
 ## Updating apps
 
-**Designed 2026-11-28 (decision 14); the auto tier and its lab report section built 2026-11-29, the weekly notice not yet.** Apps get updates by tier: the ones that hold little of value
+**Designed 2026-11-28 (decision 14); built 2026-11-29: the auto tier, its lab report section, and the weekly notice for pinned apps.** Apps get updates by tier: the ones that hold little of value
 update themselves weekly; the ones holding people's data, or everyone's login, stay pinned and are updated by hand,
 after a weekly notice says a new version is out.
 
@@ -1646,28 +1646,35 @@ First dry run (2026-11-29): Radarr, SABnzbd, autobrr, MeTube and LibraForge woul
 IT-Tools are current. MeTube updated by hand as the first real run (04:04 UTC, healthy in 6 s, the old image kept
 for a rollback); the other four update in the next weekly window. The rollback path hasn't run yet.
 
-### Pinned tier: the weekly notice (sketch of option A)
+### Pinned tier: the weekly notice
 
-A weekly n8n workflow, through the lab report's path (n8n on `docker01`, `gpt-oss-120b` on `ai01`, email to
-`alerts@`), on Monday mornings, before the weekly window:
+**Built 2026-11-29** (decided that day: the facts are gathered by a script, as for the lab report, not inside n8n).
+Every Monday morning an email says which pinned versions have a newer stable release, and what changed.
 
 ```
-role apps / traefik / authentik / ai          n8n "Pinned versions" (weekly, Monday 06:00 UTC)
-   write pins.json  ─────────────────────►    read pins.json
-   (app, image, pin, tag pattern,             for each: registry tags (Docker Hub, GHCR, lscr.io)
-    release-notes URL, tier)                  or GitHub releases → newest stable that matches the pattern
-                                              newer than the pin? → fetch its release notes
-                                              gpt-oss-120b: "breaking changes, migrations, security" per app
-                                              email: table (app, pinned, newest, days behind) + the notes
+roles authentik, traefik, ai,          docker01: phoenix-pins-check          n8n "Pinned versions"
+apps (pinned entries)                  (timer Mon 06:00 UTC)                 (webhook pinned-versions)
+   │ Ansible (role pins_check)            for each pin: GitHub releases         subject + tables (facts)
+   └─► /etc/phoenixstack/pins.json ──►   newest stable > pinned? days behind? ──POST──►  gpt-oss-120b on ai01:
+       (11 pins, where each runs)         notes mention security / CVE / GHSA?   (only     release notes condensed
+                                          release notes (capped)                  if behind) ── SMTP ──► alerts@
 ```
 
-- **pins.json** is written by the roles that hold the pins (one entry per pinned image, on the host's n8n data
-  folder for `docker01`'s own, and gathered by Ansible for the others), so the list can't drift from what's deployed.
-- **Facts decide, the model only summarises** (as in the lab report): "behind" and "security release" come from the
-  registry and the release's own labels; the model condenses the release notes, nothing else.
-- **Quiet when current:** no email when every pin is current; a version more than 60 days behind, or a release
-  marked security, goes to the top.
-- Nothing installs from this: it's a notice. The update itself stays the hand procedure below.
+| Piece | What it does |
+| --- | --- |
+| The pins | Role `pins_check` (on the host with `pins_check: true`: `docker01`, next to n8n) writes `/etc/phoenixstack/pins.json` from the roles that hold them: `apps_catalog` entries with a `version` that some host runs, `authentik_version`, `traefik_version`, `ai_ollama_version`, `ai_llama_release` (the stable release the llama.cpp build is). Each needs a release source in `pins_check_sources` (GitHub repository), or the run fails. Not covered: Plex (no GitHub releases), Pi-hole (`patch.yml` updates it), the Immich database images (pinned by digest, they move with Immich). |
+| Facts decide | `phoenix-pins-check` takes each repository's releases (no drafts, no pre-releases), reads the version from the tag (`v3.1.0`, `n8n@2.49.8`, `version/2026.8.6`, `develop-5.0.0.2941-ls208`; tags like `stable` are ignored) and compares numbers. **Behind**: a newer stable release; **days behind**: since the first one; **security**: a newer release's notes mention security, a CVE or a GitHub advisory; **attention** (top of the email, highlighted): security, or more than 60 days. Sonarr is current until v5 is released as stable. |
+| The model only summarises | n8n sets the subject (`Pinned versions <date>: N behind (security: …)`) and the tables; `gpt-oss-120b` condenses each app's release notes (up to 6,000 characters per app, newest first; about 6,000 tokens for five apps) into breaking changes, migrations and security fixes. If it doesn't answer, the email still goes, marked "summary unavailable". |
+| Quiet when current | Nothing is sent when every pin is current and every check ran. |
+| Transport | On `docker01` itself, to the n8n container's address (no Traefik, no firewall rule); the same token as the lab report (1Password `(n8n) - Lab report webhook token`, `/etc/phoenixstack/n8n-webhook.token`, root only; n8n credential `Lab report webhook token`). |
+| Workflow | n8n "Pinned versions", from [n8n/pinned-versions.workflow.json](n8n/pinned-versions.workflow.json) (built from the lab report's; imported and published by the Young admin 2026-11-29). Its code steps were tested in n8n's own Node.js against real facts, with and without the model's answer. |
+| By hand | `sudo phoenix-pins-check --dry-run` on `docker01` prints the facts and sends nothing; `sudo systemctl start phoenix-pins-check` sends now. |
+
+Nothing installs from this: it's a notice. The update itself stays the hand procedure below.
+
+First run (2026-11-29): 11 pins, 5 behind, 4 with security fixes: Authentik 2026.8.6 → 2026.8.7 (backports,
+one in forward auth), Immich v3.1.0 → v3.4.2 (79 days), Mealie v3.30.0 → v3.31.0 (data access between groups and
+households), Traefik v3.7.19 → v3.8.0 (advisories; v3.7.20 is the patch release); Audiobookshelf 2.37.2 → 2.38.0.
 
 ### Updating a pinned app (by hand)
 

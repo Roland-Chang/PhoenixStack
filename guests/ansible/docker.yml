@@ -17,3 +17,6 @@
     - nas_mount
     - traefik
     - apps
+    # The weekly pinned-versions check (decision 14), where n8n runs (inventory pins_check: true).
+    - role: pins_check
+      when: pins_check | default(false)

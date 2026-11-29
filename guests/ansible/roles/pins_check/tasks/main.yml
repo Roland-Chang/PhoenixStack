@@ -1,0 +1,101 @@
+# The weekly pinned-versions check (decision 14, step 3). See defaults/main.yml.
+
+# The pins outside role apps, read from the roles that hold them.
+- name: Pins held by other roles
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/roles/{{ item }}/defaults/main.yml"
+    name: "pins_check_role_{{ item }}"
+  loop: [authentik, traefik, ai]
+
+- name: Every pin, with where it runs
+  ansible.builtin.set_fact:
+    pins_check_pins: >-
+      {%- set out = [] -%}
+      {%- for name, entry in apps_catalog.items() | sort -%}
+      {%-   if entry.version is defined and entry.get('update') != 'auto' -%}
+      {%-     set where = groups['all'] | map('extract', hostvars) | selectattr('apps', 'defined')
+                | selectattr('apps', 'contains', name) | map(attribute='inventory_hostname') | list -%}
+      {%-     if where -%}
+      {%-       set _ = out.append({'name': name, 'pinned': entry.version, 'where': where | join(', ')}) -%}
+      {%-     endif -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {%- set _ = out.append({'name': 'authentik', 'pinned': pins_check_role_authentik.authentik_version}) -%}
+      {%- set _ = out.append({'name': 'traefik', 'pinned': pins_check_role_traefik.traefik_version}) -%}
+      {%- set _ = out.append({'name': 'ollama', 'pinned': pins_check_role_ai.ai_ollama_version}) -%}
+      {%- set _ = out.append({'name': 'llama-server', 'pinned': pins_check_role_ai.ai_llama_release}) -%}
+      {%- set full = [] -%}
+      {%- for p in out -%}
+      {%-   set src = pins_check_sources.get(p.name, {}) -%}
+      {%-   set _ = full.append(p | combine({'github': src.get('github', ''), 'note': src.get('note', ''),
+                                             'where': p.get('where') or src.get('where', '')})) -%}
+      {%- endfor -%}
+      {{ full }}
+
+- name: Every pin knows where it's released (pins_check_sources)
+  ansible.builtin.assert:
+    that: pins_check_pins | selectattr('github', 'equalto', '') | list | length == 0
+    fail_msg: "No release source for: {{ pins_check_pins | selectattr('github', 'equalto', '') | map(attribute='name') | join(', ') }}"
+    quiet: true
+
+- name: Settings folder
+  ansible.builtin.file:
+    path: /etc/phoenixstack
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The pins (from the roles; read by phoenix-pins-check)
+  ansible.builtin.copy:
+    content: "{{ {'attention_days': pins_check_attention_days, 'pins': pins_check_pins} | to_nice_json }}\n"
+    dest: /etc/phoenixstack/pins.json
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: phoenix-pins-check
+  ansible.builtin.copy:
+    src: phoenix-pins-check
+    dest: /usr/local/sbin/phoenix-pins-check
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Is the webhook token there?
+  ansible.builtin.stat:
+    path: /etc/phoenixstack/n8n-webhook.token
+  register: pins_check_token
+
+# A dry run doesn't read 1Password.
+- name: Webhook token (root only), from 1Password the first time
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.pipe', 'op read ' ~ (pins_check_op_token | quote)) }}\n"
+    dest: /etc/phoenixstack/n8n-webhook.token
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: not pins_check_token.stat.exists and not ansible_check_mode
+
+- name: Service and timer
+  ansible.builtin.template:
+    src: "phoenix-pins-check.{{ item }}.j2"
+    dest: "/etc/systemd/system/phoenix-pins-check.{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [service, timer]
+  register: pins_check_units
+
+- name: Load the units
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: pins_check_units is changed
+
+- name: The timer runs (weekly, {{ pins_check_on_calendar }})
+  ansible.builtin.systemd_service:
+    name: phoenix-pins-check.timer
+    enabled: true
+    state: started
+  when: not (ansible_check_mode and pins_check_units is changed)

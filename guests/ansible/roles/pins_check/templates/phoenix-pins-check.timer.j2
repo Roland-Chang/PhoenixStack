@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Weekly pinned-versions check (role pins_check)
+
+[Timer]
+OnCalendar={{ pins_check_on_calendar }}
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

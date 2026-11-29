@@ -1,0 +1,28 @@
+# The weekly pinned-versions check (decision 14, step 3; guests/README.md "Updating apps"): on the host with
+# `pins_check: true` in the inventory (docker01, where n8n runs). Ansible writes the pins from the roles that
+# hold them into /etc/phoenixstack/pins.json, so the list can't drift from what's deployed;
+# phoenix-pins-check asks GitHub for each pin's newest stable release, decides what's behind, and posts to
+# n8n only when something is (the model summarises the release notes; n8n emails alerts@).
+
+pins_check_on_calendar: "Mon *-*-* 06:00:00 UTC"
+pins_check_webhook_path: pinned-versions
+# The same token as the nightly lab report's webhook (n8n credential "Lab report webhook token").
+pins_check_op_token: "op://infrastructure/jkomfewupssvkog73pc26pwhpy/password"
+# A pin this many days behind (since the first newer release) goes to the top of the email.
+pins_check_attention_days: 60
+
+# Where each pinned thing is released (GitHub releases; drafts and pre-releases are ignored, versions
+# compared numerically). Every pin needs an entry here: a new pinned app without one fails the run.
+# `where`: shown in the email for pins outside role apps (the apps' hosts come from the inventory).
+pins_check_sources:
+  audiobookshelf: {github: advplyr/audiobookshelf}
+  immich: {github: immich-app/immich}
+  mealie: {github: mealie-recipes/mealie}
+  sonarr: {github: Sonarr/Sonarr, note: "Runs v5 from develop: newer only once v5 is released as stable (then switch to latest)"}
+  libation: {github: rmcrackan/Libation}
+  openwebui: {github: open-webui/open-webui}
+  n8n: {github: n8n-io/n8n}
+  authentik: {github: goauthentik/authentik, where: authentik01}
+  traefik: {github: traefik/traefik, where: "docker01, docker02"}
+  ollama: {github: ollama/ollama, where: ai01}
+  llama-server: {github: ggml-org/llama.cpp, where: ai01}

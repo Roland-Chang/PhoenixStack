@@ -185,6 +185,7 @@ all:
           memory: 32768
           disk_gb: 64
           storage: nvme
+          pins_check: true      # weekly pinned-versions check (decision 14), next to n8n
           description: "Docker host, Services: Traefik and apps (L5d)"
           firewall_in:
             - {port: 443, proto: tcp, source: lan}

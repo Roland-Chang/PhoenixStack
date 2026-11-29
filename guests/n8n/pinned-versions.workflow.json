@@ -1,0 +1,175 @@
+{
+  "name": "Pinned versions",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pinned-versions",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "Pins from docker01",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Lab report webhook token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// What phoenix-pins-check on docker01 decided (decision 14): which pins are behind, how long, and whether a newer\n// release mentions security. The subject and the tables come from those facts; the model only condenses the notes.\nconst f = $input.first().json.body;\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst day = (f.generated || '').slice(0, 10);\nconst behind = f.behind || [];\nconst sec = behind.filter(p => (p.security || []).length);\nconst subject = `Pinned versions ${day}: ${f.status}` + (sec.length ? ` (security: ${sec.map(p => p.name).join(', ')})` : '');\n\nconst list = (title, items) => items && items.length ? `<h3>${title}</h3><ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '';\nconst table = (title, rows, cols) => !rows || !rows.length ? '' :\n  `<h3>${title}</h3><table border=\"1\" cellpadding=\"4\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px\">` +\n  `<tr>${cols.map(c => `<th align=\"left\">${esc(c[0])}</th>`).join('')}</tr>` +\n  rows.map(r => `<tr${r.attention ? ' style=\"background:#fff3cd\"' : ''}>${cols.map(c => `<td>${typeof c[1] === 'function' ? c[1](r) : esc(r[c[1]])}</td>`).join('')}</tr>`).join('') + '</table>';\n\nconst factsHtml = [\n  table('Behind (highlighted: security, or more than 60 days)', behind, [\n    ['App', 'name'], ['Where', 'where'], ['Pinned', 'pinned'],\n    ['Newest', r => r.newest_url ? `<a href=\"${esc(r.newest_url)}\">${esc(r.newest)}</a>` : esc(r.newest)],\n    ['Newer releases', 'newer_releases'], ['Days behind', 'days_behind'],\n    ['Security', r => esc((r.security || []).join(', ') || '-')], ['Note', 'note']]),\n  list('Checks that failed', f.check_errors),\n  table('Current', f.current, [['App', 'name'], ['Pinned', 'pinned'], ['Newest stable', 'newest'], ['Note', 'note']]),\n].join('\\n');\n\nconst apps = behind.map(p => ({ app: p.name, pinned: p.pinned, newest: p.newest, days_behind: p.days_behind,\n  security_mentioned_in: p.security, note: p.note, release_notes: p.notes }));\nconst prompt = `You summarise new releases of self-hosted apps for the administrator of a home lab, who updates each one by hand.\nRules: use ONLY the release notes below; never invent versions, features, risks or steps. For each app, in the given\norder, write one line \"<app> <pinned> -> <newest>\" and then at most 4 short lines on what matters for updating:\nbreaking changes and required steps (configuration, database migrations), security fixes, and anything else notable.\nLeave out what the notes don't mention. Don't advise whether to update. Plain text, no markdown, no greeting.\n\nAPPS (JSON, newest release first):\n${JSON.stringify(apps)}`;\n\nreturn [{ json: { subject, prompt, factsHtml } }];"
+      },
+      "name": "Prepare",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}"
+      },
+      "name": "Summary",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        480,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-oss-120b-MXFP4",
+          "mode": "list",
+          "cachedResultName": "gpt-oss-120b-MXFP4"
+        },
+        "options": {
+          "temperature": 0.2,
+          "maxTokens": 3000,
+          "timeout": 600000
+        }
+      },
+      "name": "gpt-oss-120b on ai01",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        220
+      ],
+      "credentials": {
+        "openAiApi": {
+          "name": "ai01 (llama-server)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// The summary first (or a note that it's missing), then every fact, so nothing depends on the model.\nconst p = $('Prepare').first().json;\nconst text = $input.first().json.text;\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst summary = text && String(text).trim()\n  ? `<pre style=\"font-family:inherit;white-space:pre-wrap;font-size:14px\">${esc(String(text).trim())}</pre>`\n  : '<p><b>Summary unavailable</b> (the model on ai01 didn\\'t answer); the facts below are complete.</p>';\nconst html = `<div style=\"font-family:sans-serif\">${summary}<hr><p style=\"color:#666;font-size:12px\">Summary of the release notes by gpt-oss-120b on ai01; what's behind and what mentions security is decided by phoenix-pins-check on docker01. Update by hand: guests/README.md, \"Updating a pinned app\".</p>${p.factsHtml}</div>`;\nreturn [{ json: { subject: p.subject, html } }];"
+      },
+      "name": "Compose",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "SET-IN-N8N: Brevo's verified sender",
+        "toEmail": "alerts@phoenixstack.net",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "name": "Email the notice",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "name": "Brevo (n8n)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Pins from docker01": {
+      "main": [
+        [
+          {
+            "node": "Prepare",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare": {
+      "main": [
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gpt-oss-120b on ai01": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary": {
+      "main": [
+        [
+          {
+            "node": "Compose",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose": {
+      "main": [
+        [
+          {
+            "node": "Email the notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

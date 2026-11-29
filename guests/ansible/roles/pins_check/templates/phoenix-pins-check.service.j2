@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Weekly pinned-versions check: newer releases of the pinned apps, to n8n (role pins_check)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/phoenix-pins-check --path {{ pins_check_webhook_path }}
