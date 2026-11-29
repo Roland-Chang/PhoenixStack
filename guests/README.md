@@ -619,7 +619,7 @@ a personal one for using the apps like everyone else. Why: admin logins are allo
 (review item S3, [above](#l5e-identity-authentik01)), and the public apps reach Authentik through Cloudflare, where
 it sees the home's WAN address, even at home. With one identity, an admin couldn't use the public apps at all.
 
-| | Admin identity (`aaron.young`) | Personal identity (new) |
+| | Admin identity (`aaron.admin`; `aaron.young` until 2026-11-29) | Personal identity (`aaron.young`, new) |
 | --- | --- | --- |
 | Groups | `authentik Admins` | `Family` → `Young` (or `Porter`) |
 | Login | Password + YubiKey; **admin sources only** (LAN or Teleport) | Google (decision 12), from anywhere; no admin rights anywhere |
@@ -632,12 +632,17 @@ admin pages or the lab. Same for the Porter admin, when they want the public app
 
 **Steps** (one app at a time; a backup first each time):
 
-1. **Personal user** (Authentik UI, by the Young admin, from an admin source): username and name, email = the Google
+0. **Admin renamed** `aaron.young` → `aaron.admin` (the Young admin, 2026-11-29): OIDC apps know users by a hash of
+   their internal ID (`sub_mode: hashed_user_id`), so nothing linked to the admin changes. Checked: login as `aaron.admin`
+   with a YubiKey from an admin source, and Open WebUI (OIDC) opened the same account.
+1. **Personal user** `aaron.young` (Authentik UI, by the Young admin, from an admin source): name, email = the Google
    address, groups `Family` → `Young`, not `authentik Admins`. No password (Google only). Check: a Google login on
    `auth.phoenixstack.net` from a phone off the home network lands on the user's (empty) app list.
 2. **Mealie:** recipes belong to the group and household (`Young Family` / `Family`), not to a user, so the personal
-   user's first login creates a new **ordinary** Mealie account in the same household and sees every recipe.
-   `aaron.young`'s Mealie account (admin) stays, unused. Lost: per-user favourites and ratings, if any.
+   user's first login creates a new **ordinary** Mealie account in the same household and sees every recipe. First,
+   as `svc_mealie` (a password window), rename the admin's Mealie account from `aaron.young` to `aaron.admin`:
+   Mealie usernames are unique, and the personal user's first login creates `aaron.young`. The admin's Mealie
+   account then stays, unused. Lost: per-user favourites and ratings, if any.
 3. **Audiobookshelf** (listening progress matters): it matches a login to its account by email, and refuses an
    account already linked to another login ID. So, after a backup: in Audiobookshelf (as its root user), change
    the admin's account email to the Google address and unlink its OpenID; then the personal user's first login links
@@ -682,7 +687,7 @@ Pick the smallest repair that fits (each command dry-run first where it has one)
 4. **Can't log in** (both of `akadmin`'s factors gone, flows broken by a change): `ak create_recovery_key` (see Admin,
    above). Infrastructure logins (Proxmox, UniFi, iDRAC, NAS, 1Password) never depend on Authentik.
 
-After any restore: log in as `aaron.young` with a YubiKey; check **Customization → Blueprints** shows `PhoenixStack - MFA required`
+After any restore: log in as `aaron.admin` with a YubiKey; check **Customization → Blueprints** shows `PhoenixStack - MFA required`
 as successful; `apb authentik.yml --check` and `apb database.yml --check` show `changed=0`.
 
 ### Restore rehearsal
@@ -703,7 +708,7 @@ Before the first app depends on Authentik, and after each major Authentik upgrad
    `UPDATE authentik_tenants_tenant SET base_url='https://localhost:9444' WHERE schema_name='public';`,
    then restart the scratch server. Otherwise its links point at the live Authentik.
 3. **Log in** through an SSH tunnel (`ssh -L 9444:127.0.0.1:9444 aaron@10.101.1.41`, then `https://localhost:9444`,
-   accept the self-signed certificate): `aaron.young` with password and **TOTP** (YubiKeys can't work on `localhost`, see
+   accept the self-signed certificate): `aaron.admin` with password and **TOTP** (YubiKeys can't work on `localhost`, see
    above). Check: both admin accounts and their devices are listed, **Customization → Blueprints** shows the MFA
    blueprint as successful, the brand settings match the live ones.
 4. **Tear down:** `docker compose down` and remove the scratch folder; `dropdb authentik_restoretest`;
@@ -878,7 +883,7 @@ Rehearsed 2026-11-25 on a staging copy (`meal-staging` on `docker01`, production
 
 In production since 2026-11-25 (`apb docker.yml -l docker02`, a few seconds offline). Authentik accounts for
 Two more family members were added the same day (group `Young`, no password, like the first one's); one more has none yet.
-The Young admin logged in through Authentik the same day (a new admin account, `aaron.young`). Then `password_login: false`:
+The Young admin logged in through Authentik the same day (a new admin account, `aaron.young`; the Authentik user is `aaron.admin` since 2026-11-29, decision 15). Then `password_login: false`:
 no Mealie login screen, Mealie's own passwords refused. The staging copy was deleted (route, Pi-hole name, stack,
 image, its Authentik client and its 1Password item, archived).
 
