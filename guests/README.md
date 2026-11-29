@@ -649,8 +649,12 @@ admin pages or the lab. Same for the Porter admin, when they want the public app
    account already linked to another login ID. So, after a backup: in Audiobookshelf (as its root user), change
    the admin's account email to the Google address and unlink its OpenID; then the personal user's first login links
    to it, progress kept. Its account type: user, not admin (app-admin: the root user, break-glass).
-   Checked 2026-11-29: the root user is separate (no email, not linked); one admin account is linked to Authentik
-   (the Young admin's). Later, a least-privilege look: besides root, 4 accounts are admins.
+   **Done 2026-11-29** (backup first: docker02 to PBS, 03:28 UTC). The Young admin's account had never been linked,
+   so there was nothing to unlink: as the root user they set its email to the Google address and its type to user,
+   then signed in with Google. Checked in a copy of the database: linked to the personal `aaron.young` (Authentik
+   `uid` matched, not `aaron.admin`), type user, listening progress kept (27 items). The one account linked before
+   is another Young household member's own login (correct; it stays). The root user is now Audiobookshelf's
+   **only admin**: the other admin accounts were set to user the same minute (no admin rights through Google logins).
 4. **Immich:** password logins today; when it moves to Authentik, people (including this personal user) are matched
    by email then.
 5. Docs: the people list stays out of this repo; only this design is here.
