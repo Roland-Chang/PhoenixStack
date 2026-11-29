@@ -1696,18 +1696,25 @@ reach Pi-hole over the BPorter site-to-site tunnel, so this UDM needs one new ru
 `int.phoenixstack.net` change; every other lookup at Porter goes where it goes today. If pve01 or the tunnel is
 down, only the `int.` names fail.
 
+**2026-11-29: not working yet.** The Porter admin's browser got `NXDOMAIN` for `auth.int.phoenixstack.net`.
+The query never reached Pi-hole: neither resolver has ever logged a client in `10.2.x`, and pve01's firewall
+dropped nothing for `dns01`/`dns02` that hour (both log drops). The Young UDM's rule is in place (UniFi export).
+Public DNS answers the name (Cloudflare's addresses), so the `NXDOMAIN` comes from the Porter side: its forward
+policies, its own traffic not taking the tunnel, or the workstation not asking the Porter gateway. Next: step 3's
+`nslookup`, once against the gateway and once straight at `10.101.1.21`, and a read-only export of the Porter UDM.
+
 | Area | Decision | Why |
 | --- | --- | --- |
 | Porter UDM | Two DNS policies, **Forward Domain** `int.phoenixstack.net` → `10.101.1.21` and → `10.101.1.22`, as on the Young UDM. | The same setup at both sites; one place to turn it off. |
 | Porter LAN DHCP | DNS server **automatic** (the gateway), domain name `int.phoenixstack.net`. Change only what differs: if DHCP already hands out the gateway, leave it. | Devices use the forward only if they ask the Porter UDM. Short names (`pve01`) need the domain. |
-| Young UDM rule | **`Porter Gateway -> Pi-hole (DNS)`**: zone VPN → Services, source the Porter gateway's address, destination `10.101.1.21` and `10.101.1.22`, port `53`, UDP and TCP, before the zone's block rule. | VPN → Services is admin-only, and the gateway isn't an admin source. Port 53 only, to the two resolvers only. |
+| Young UDM rule | **`VPN -> Pi-hole (DNS)`**: zone VPN → Services, source **any** in the VPN zone (the BPorter and RYoung tunnels, Teleport clients), destination `10.101.1.21` and `10.101.1.22`, port `53`, UDP and TCP, before the zone's block rule. Renamed 2026-11-29 from `Porter Gateway -> Pi-hole (DNS)`: it was built with source "any", not the gateway's address (UniFi export 2026-11-29). | VPN → Services is admin-only, and the gateways aren't admin sources. Source "any" also covers a gateway sending from its tunnel or WAN address, and RYoung later. Port 53 only, to the two resolvers only. |
 | Pi-hole firewall | Nothing new if the queries come from a `10.2.1.x` address: `dns01`/`dns02` already accept `53` from `lan` (includes `10.2.1.0/24`). If they come from the gateway's WAN or tunnel address, add that `/32` to their `firewall_in` (inventory) and run `tf plan`/`apply`. | Find out from Pi-hole's query log (step 3), not by guessing. |
 | Admin machines | The Porter admin's workstation (Windows) and laptop (macOS) keep hosts entries for `pve01` and its iDRAC (`10.101.0.11 pve01.int.phoenixstack.net pve01`, `10.101.0.1 idrac-pve01.int.phoenixstack.net`), so both still open by name when pve01, and with it Pi-hole, is down. The iDRAC matters most then. | The same fallback as the Young admin's machines. |
 
 Steps:
 
-1. ~~**Young UDM:** add the rule `Porter Gateway -> Pi-hole (DNS)` (table above). Use the gateway's LAN address
-   (`10.2.1.x`, from its Networks page) as the source first.~~ Done 2026-11-23.
+1. ~~**Young UDM:** add the rule `VPN -> Pi-hole (DNS)` (table above; named `Porter Gateway -> Pi-hole (DNS)` until
+   2026-11-29).~~ Done 2026-11-23, source "any" in the VPN zone.
 2. ~~**Porter UDM:** add the two Forward Domain policies.~~ Done 2026-11-23.
 3. **Test from the gateway's side before any device depends on it**, from the Porter admin's workstation:
    `nslookup pve01.int.phoenixstack.net <Porter gateway address>`. Expect `10.101.0.11`.
