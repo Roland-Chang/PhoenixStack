@@ -485,7 +485,7 @@ Done when:
 | Daemon | `live-restore` (containers keep running while the engine updates); `no-new-privileges` for every container (2026-11-22); `local` log driver, 5 × 20 MB per container; container networks only from `172.20.0.0/14`. | Default logs never shrink. Docker's default pools include `192.168.x.0/24`, which would collide with Teleport (`192.168.2.0/24`). |
 | Admins | `sudo docker`; nobody is in the `docker` group. | The group is root without a password. |
 | Firewall (PVE) | `443/tcp` from LAN sources; SSH and ping from admin sources. | Docker rewrites the firewall inside the VM; the Proxmox firewall on the NIC is outside its reach. Until the LAN-wide UDM rule, only admin sources get into Services anyway. |
-| Traefik | Services Traefik `v3.7.19` as the stack `/opt/stacks/traefik` (role `traefik`). Port 443 only, no port-80 redirect. Versions pinned in `roles/traefik/defaults/main.yml`. | |
+| Traefik | Services Traefik `v3.8.0` (from `v3.7.19`, 2026-11-29) as the stack `/opt/stacks/traefik` (role `traefik`). Port 443 only, no port-80 redirect. Versions pinned in `roles/traefik/defaults/main.yml`. | |
 | Routes | **File provider, no Docker socket** (decided 2026-11-22). Each Docker host lists `routes: [{name, url, admin_only}]` in the inventory: Ansible writes `dynamic/route-<name>.yml` and removes routes that are gone; Pi-hole points `<name>.int.phoenixstack.net` at the host (after `dns.yml`). Apps join the Docker network `proxy`. | Socket access is root on the host. Routes live in git, next to the guest. |
 | Certificate | One wildcard, `*.int.phoenixstack.net` (plus the bare name), from Let's Encrypt over Cloudflare DNS-01. The challenge check uses `1.1.1.1` and `9.9.9.9`. Stored in `/opt/stacks/traefik/letsencrypt/acme.json` (root only); Traefik renews it 30 days before expiry. | Certificate transparency logs publish every certificate's names; a wildcard publishes only `*.int`. Pi-hole answers NXDOMAIN for anything under `int.`, so the check must ask public resolvers. |
 | Cloudflare token | Its own token (decided 2026-11-22): Zone DNS Edit + Zone Read on `phoenixstack.net`, no IP filter. 1Password `(Cloudflare) - Traefik DNS Token` (item ID `6jwbiosa4zf5wg32uh333srn2m`). Written on the first real run (the playbook reads it with `op read`; dry runs don't need it) to `secrets/cloudflare-token` on the guest (root, `0600`), passed to Traefik as a Compose secret. To rotate: change the item, delete that file, run again. | Revocable without touching PVE's token. No IP filter: the home address may change, and a failed renewal would go unnoticed until monitoring exists. |
@@ -526,7 +526,7 @@ Found on the way:
 | Area | Decision | Why |
 | --- | --- | --- |
 | Guest | `authentik01`: VM `10401`, MAC `02:aa:bb:cc:04:01`, `10.101.1.41`, Services, cloned from `10001`. **2 cores, 4 GiB**, 32 GB on `nvme` (decided 2026-11-22). | Tier 04. Authentik asks for 2 cores and 2 GB with its database on board; ours is on `pgsql01`, and Redis is gone since 2025.10. Uses about 1.2 GB. Memory is reserved on pve01, cores aren't. |
-| Software | **Authentik `2026.8.6`** (`ghcr.io/goauthentik/server`), server and worker, as the stack `/opt/stacks/authentik` (role `authentik`, playbook `authentik.yml`, with `docker_host`). Version pinned in `roles/authentik/defaults/main.yml`. | Updates are a change in git after reading the release notes, deployed in the weekly window. |
+| Software | **Authentik `2026.8.7`** (from `2026.8.6`, 2026-11-29; `ghcr.io/goauthentik/server`), server and worker, as the stack `/opt/stacks/authentik` (role `authentik`, playbook `authentik.yml`, with `docker_host`). Version pinned in `roles/authentik/defaults/main.yml`. | Updates are a change in git after reading the release notes, deployed in the weekly window. |
 | Changes from upstream | Our blueprints in `blueprints/` (mounted read-only). No bundled PostgreSQL. **No Docker socket and no root for the worker** (decided 2026-11-22). Only `9443` published (not `9000`). Both containers: `no-new-privileges`, all capabilities dropped. | The socket is root on the VM; it's only for outposts Authentik manages itself, and ours will be deployed from git. |
 | Database | `authentik` on `pgsql01` through `postgres.int.phoenixstack.net` (`pg_databases`, L5c), `sslmode=require`. Connections kept open for 5 minutes, each tested before reuse (`CONN_MAX_AGE` 300, `CONN_HEALTH_CHECKS`; since 2026-11-26, review item O3). Measured: new connections from about 15 to 5 a minute (21,600 to 7,500 a day; each kept connection is replaced every 5 minutes), 39 held open of PostgreSQL's 100. | `require`, not `verify-full`: the server has Debian's self-signed snakeoil certificate. |
 | **Incident 2026-11-29** | **Logins down until 01:11:48 UTC** (start unknown, before 01:05): every login page answered 500, PostgreSQL's connections exhausted (`remaining connection slots are reserved for roles with the SUPERUSER attribute`). Authentik held **90 idle connections** (39 on 2026-11-26, so they grow), Open WebUI 5, n8n 2, of `pgsql01`'s 100. Found by a check after a blueprint change; restarted the Authentik stack (01:11). **Fix (2026-11-29):** PostgreSQL closes the app roles' connections idle for 10 minutes (`idle_session_timeout`, role `postgresql`, `postgresql_idle_session_timeout`; set 01:15, Authentik restarted again 01:16 so all its connections have it); `patch.yml` fails above 80% of the connections in use; the lab report notes 60% and reports 80% (section `databases`, on pve01 since 01:22). Checked 01:32: Authentik 15 connections (36 right after its restart, 90 before), none idle over 10 minutes. | Kept connections (`CONN_MAX_AGE`) leak: threads that end leave theirs idle on PostgreSQL |
@@ -862,7 +862,7 @@ On `docker02` since 2026-11-24.
 
 | Area | State |
 | --- | --- |
-| Stack | `/opt/stacks/audiobookshelf` (role `apps`); image `2.37.2`, the digest docker-temp ran as `latest`; uid `2001`, no capabilities, healthcheck `/healthcheck`; route `abs` → `http://audiobookshelf:80`. |
+| Stack | `/opt/stacks/audiobookshelf` (role `apps`); image `2.38.0` (2026-11-29; moved on `2.37.2`, the digest docker-temp ran as `latest`); uid `2001`, no capabilities, healthcheck `/healthcheck`; route `abs` → `http://audiobookshelf:80`. |
 | Files | `config` and `metadata` on `docker02`'s disk; `/audiobooks` read-only from `Media/Books/Audiobooks`; `/podcasts` read-write on the share `Podcasts`. |
 | Schedules | Library scan of Audiobooks nightly at midnight, Denver time (the folder watcher can't see what Libation writes over SMB); its own backup nightly at 01:30 into `/metadata/backups`. |
 | Logins | "Sign in with PhoenixStack": Authentik client `abs` (`authentik Admins`, `Family`), matching existing accounts by **email**, no auto-register. Local logins stay, for e-readers, the API accounts and people without a Google Account. Microsoft 365's links and settings were removed. |
@@ -958,7 +958,7 @@ On `docker02` (coded 2026-11-25, dry run clean; the stack not started yet):
 
 | Area | Design |
 | --- | --- |
-| Stack | `/opt/stacks/immich` (role `apps`), four containers, all as uid `2003` with no capabilities: `immich-server` and `immich-machine-learning` `v3.1.0` (server: the digest docker-temp runs), `immich-postgres` (the same image and digest as docker-temp), `immich-redis` (Valkey 8: the job queues, `noeviction`, not saved to disk). PostgreSQL and Redis only on the stack's internal network; machine learning also has the default network, for its models. |
+| Stack | `/opt/stacks/immich` (role `apps`), four containers, all as uid `2003` with no capabilities: `immich-server` and `immich-machine-learning` `v3.4.2` (2026-11-29; moved on `v3.1.0`, the server digest docker-temp ran), `immich-postgres` (the same image and digest as docker-temp), `immich-redis` (Valkey 8: the job queues, `noeviction`, not saved to disk). PostgreSQL and Redis only on the stack's internal network; machine learning also has the default network, for its models. |
 | Media | NAS share `Immich` → `/mnt/nas/immich` (read-write for uid `2003` only) → `/usr/src/app/upload`, as on docker-temp; `IMMICH_MEDIA_LOCATION` set to it, so the image's `/data` isn't used. `Porter` → `/mnt/nas/porter` (read-only), `PhotoArchive` → `/porter:ro`. |
 | Database | `/opt/stacks/immich/postgres` on `docker02`'s disk; password in 1Password `(Immich) - PostgreSQL` (`.env`, root only, role `apps` `env_op`). Moved with a dump at the switch. |
 | Route | `immich-p` → `http://immich-server:2283` (since the switch, 2026-11-26). |
@@ -1675,6 +1675,12 @@ Nothing installs from this: it's a notice. The update itself stays the hand proc
 First run (2026-11-29): 11 pins, 5 behind, 4 with security fixes: Authentik 2026.8.6 → 2026.8.7 (backports,
 one in forward auth), Immich v3.1.0 → v3.4.2 (79 days), Mealie v3.30.0 → v3.31.0 (data access between groups and
 households), Traefik v3.7.19 → v3.8.0 (advisories; v3.7.20 is the patch release); Audiobookshelf 2.37.2 → 2.38.0.
+**All five updated the same night** at the Young admin's request (2026-11-29, 04:50–05:00 UTC), without staging:
+PBS backups of `docker01`, `docker02`, `authentik01` and `pgsql01` first, release notes read for breaking changes
+(none for this setup), dry runs, then one host at a time; every app healthy, public and `int.` pages answer,
+Authentik's login flow `200` on both names. The four waiting auto-tier apps updated by `phoenix-app-update` too,
+all healthy, none rolled back: **Radarr 6.4.4 → 7.0.3 (a major version: `latest` follows majors**; its database
+migrated cleanly, its v6 backups kept), SABnzbd 5.1.3-ls283, autobrr 1.91.1, LibraForge 0.3.1.
 
 ### Updating a pinned app (by hand)
 
