@@ -612,6 +612,42 @@ in but no app does. Users can't change their own email. Removing a route doesn't
 the UI. Checked 2026-11-24 on a staging copy, then in production: an admin by password and TOTP, a user by Google,
 an admin refused on Google, the phone app.
 
+### Admin and personal identities (decision 15)
+
+**Decided 2026-11-29, not done yet.** An admin has **two Authentik users**: an admin identity for running the lab, and
+a personal one for using the apps like everyone else. Why: admin logins are allowed only from the admin sources
+(review item S3, [above](#l5e-identity-authentik01)), and the public apps reach Authentik through Cloudflare, where
+it sees the home's WAN address, even at home. With one identity, an admin couldn't use the public apps at all.
+
+| | Admin identity (`aaron.young`) | Personal identity (new) |
+| --- | --- | --- |
+| Groups | `authentik Admins` | `Family` → `Young` (or `Porter`) |
+| Login | Password + YubiKey; **admin sources only** (LAN or Teleport) | Google (decision 12), from anywhere; no admin rights anywhere |
+| Email | Unchanged (not a Google address) | The Google account's address (Google sign-in links by email) |
+| Used for | Authentik admin, the `int.` admin tools (the *arr apps, n8n, Open WebUI, AMP, Traefik), pve01 | The public apps: Audiobookshelf, Mealie, Immich (when it moves to Authentik), and later Plex-adjacent apps |
+| App-admin in public apps | Not reachable (public apps go through Cloudflare) | None: app-admin work uses each app's break-glass account (`svc_mealie`, Audiobookshelf's root user), from a password window as for Mealie on 2026-11-29 |
+
+The account used on the internet has no admin power: a phished or stolen session there can't reach Authentik's
+admin pages or the lab. Same for the Porter admin, when they want the public apps.
+
+**Steps** (one app at a time; a backup first each time):
+
+1. **Personal user** (Authentik UI, by the Young admin, from an admin source): username and name, email = the Google
+   address, groups `Family` → `Young`, not `authentik Admins`. No password (Google only). Check: a Google login on
+   `auth.phoenixstack.net` from a phone off the home network lands on the user's (empty) app list.
+2. **Mealie:** recipes belong to the group and household (`Young Family` / `Family`), not to a user, so the personal
+   user's first login creates a new **ordinary** Mealie account in the same household and sees every recipe.
+   `aaron.young`'s Mealie account (admin) stays, unused. Lost: per-user favourites and ratings, if any.
+3. **Audiobookshelf** (listening progress matters): it matches a login to its account by email, and refuses an
+   account already linked to another login ID. So, after a backup: in Audiobookshelf (as its root user), change
+   the admin's account email to the Google address and unlink its OpenID; then the personal user's first login links
+   to it, progress kept. Its account type: user, not admin (app-admin: the root user, break-glass).
+   Checked 2026-11-29: the root user is separate (no email, not linked); one admin account is linked to Authentik
+   (the Young admin's). Later, a least-privilege look: besides root, 4 accounts are admins.
+4. **Immich:** password logins today; when it moves to Authentik, people (including this personal user) are matched
+   by email then.
+5. Docs: the people list stays out of this repo; only this design is here.
+
 ### Authentik recovery
 
 What a working Authentik needs, and where each piece comes from:
@@ -1751,6 +1787,10 @@ Each keeps its number: code comments and the other docs refer to them ("decision
   everyone's login stay pinned (decision 11), with a weekly notice of new versions by n8n. n8n and Open WebUI are
   pinned: their updates migrate databases on `pgsql01`. Sonarr is pinned on its v5 `develop` build until v5 is
   stable, then `latest`.
+- **15. Admins have a second, personal identity** (decided 2026-11-29; [Admin and personal
+  identities](#admin-and-personal-identities-decision-15); not done yet). The admin identity stays limited to the
+  admin sources (S3); a personal user in `Family`, signing in with Google, uses the public apps. App-admin in public
+  apps through break-glass accounts, not through a Google login.
 
 Settled 2026-11-20: Terraform state (local, with a 1Password copy), guest patching (automatic security updates,
 the rest weekly), mgmt back to `/24`, three zones (mgmt VLAN 10, Services VLAN 100, DMZ VLAN 200), the archived
