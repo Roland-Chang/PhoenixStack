@@ -1422,7 +1422,7 @@ fallback: facts mailed to root when n8n can't be reached
 
 | Piece | Where | What |
 |---|---|---|
-| Collector | `proxmox/bootstrap/phoenix-lab-report` → `/usr/local/sbin`, bootstrap stage `report` (2026.11.11), timer `phoenix-lab-report.timer` | Host (failed units, updates, kernel), guests (stopped but set to start at boot), last night's backup runs and failed guests, PBS jobs, storage use, ZFS health, capacity and scrubs, disks (SMART, temperature, wear; each disk once, by serial; reallocations and grown defects are problems only when they **rise**, against `/var/lib/phoenix-lab-report/disks.json`), certificates, 24 h of firewall drops by flow. **Problems are decided here, by fixed thresholds**, never by the model. A check that fails is itself a problem. `--dry-run` prints the JSON. |
+| Collector | `proxmox/bootstrap/phoenix-lab-report` → `/usr/local/sbin`, bootstrap stage `report` (2026.11.11), timer `phoenix-lab-report.timer` | Host (failed units, updates, kernel), guests (stopped but set to start at boot), last night's backup runs and failed guests, PBS jobs, storage use, ZFS health, capacity and scrubs, disks (SMART, temperature, wear; each disk once, by serial; reallocations and grown defects are problems only when they **rise**, against `/var/lib/phoenix-lab-report/disks.json`), certificates, 24 h of firewall drops by flow, PostgreSQL connections (`databases`, 2026-11-29), the auto tier's weekly app updates (`apps`, 2026-11-29: an update in the last 26 h is a note, a rollback a problem that night and a note after, a failed rollback always a problem, no run for over 8 days a note; read inside each Docker VM through the guest agent). **Problems are decided here, by fixed thresholds**, never by the model. A check that fails is itself a problem. `--dry-run` prints the JSON. |
 | Transport | UDM `pve01 -> docker01 (lab report)`, docker01's firewall `443` from pve01, Traefik `open_paths` on route `n8n` | Only n8n's `/webhook/` and only from pve01; the token (1Password `(n8n) - Lab report webhook token`, `/etc/phoenixstack/lab-report.token` on pve01) is checked by n8n's Header Auth. |
 | Workflow | n8n "Nightly lab report", from [n8n/lab-report.workflow.json](n8n/lab-report.workflow.json) | Answers pve01 at once; a code step sets the subject (`Lab report <date>: all OK` or `N issues`) and builds the facts tables; `gpt-oss-120b` writes ≤ 10 lines from the facts only; if it fails, the email still goes, marked "summary unavailable". Credentials in n8n only: `Lab report webhook token`, `ai01 (llama-server)`, `Brevo (n8n)` (1Password `(Brevo) - n8n SMTP`). The From address is set in n8n (not in this public repo). |
 
@@ -1568,7 +1568,7 @@ the address changes.
 
 ## Updating apps
 
-**Designed 2026-11-28 (decision 14); the auto tier built 2026-11-29, the weekly notice not yet.** Apps get updates by tier: the ones that hold little of value
+**Designed 2026-11-28 (decision 14); the auto tier and its lab report section built 2026-11-29, the weekly notice not yet.** Apps get updates by tier: the ones that hold little of value
 update themselves weekly; the ones holding people's data, or everyone's login, stay pinned and are updated by hand,
 after a weekly notice says a new version is out.
 
@@ -1639,11 +1639,12 @@ their pins to their channels without a pull (each restarted once on the image it
 | Update | Notes the running image in `<stack>/.previous-image`, pulls, restarts, waits up to 5 minutes for the health check (cloudflare-ddns has none: running is enough). |
 | **Rollback, automatic** (decided 2026-11-29) | Not healthy in time: the previous image goes back on the tag, the app restarts on it, the failed image is removed, and the run reports `rolled back` (exit 3). Next week's run tries the channel again. |
 | Old images | After a good update, the image from two updates ago is removed (the previous one stays for a rollback). |
-| Result | `/var/lib/phoenix-app-updates/<stack>.json` on the host: result (`unchanged`, `updated`, `rolled_back`, `rollback_failed`), time, from and to (image ID, version label). The lab report reads it next (not built yet). |
+| Result | `/var/lib/phoenix-app-updates/<stack>.json` on the host: result (`unchanged`, `updated`, `rolled_back`, `rollback_failed`), time, from and to (image ID, version label). The nightly lab report reads it (section `apps`, on pve01 since 2026-11-29 04:13 UTC) and lists updates and rollbacks in the morning email. |
 | By hand | `sudo phoenix-app-update --dry-run radarr` lists, `sudo phoenix-app-update radarr` updates. Undo a good-looking but bad update: `docker tag $(cat .previous-image) <image>:<channel>` in the stack folder, then `docker compose up -d`. |
 
 First dry run (2026-11-29): Radarr, SABnzbd, autobrr, MeTube and LibraForge would update; cloudflare-ddns and
-IT-Tools are current.
+IT-Tools are current. MeTube updated by hand as the first real run (04:04 UTC, healthy in 6 s, the old image kept
+for a rollback); the other four update in the next weekly window. The rollback path hasn't run yet.
 
 ### Pinned tier: the weekly notice (sketch of option A)
 

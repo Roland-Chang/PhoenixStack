@@ -352,12 +352,46 @@ def databases():
     return out
 
 
+@section("apps")
+def apps():
+    """The auto tier's weekly updates (decision 14): each Docker host's phoenix-app-update results, read inside the
+    VM through the guest agent (qm guest exec), so no network path is needed. A rollback is a problem the night it
+    happens, a note after that (the app runs its previous image); a failed rollback is always a problem."""
+    out = []
+    for g in pvesh("/cluster/resources", type="vm"):
+        if g.get("type") != "qemu" or not str(g.get("name", "")).startswith("docker") or g.get("status") != "running":
+            continue
+        res = json.loads(run("qm", "guest", "exec", str(g["vmid"]), "--timeout", "30", "--",
+                             "bash", "-c", "cat /var/lib/phoenix-app-updates/*.json 2>/dev/null; true"))
+        for line in (res.get("out-data") or "").splitlines():
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            when = dt.datetime.fromisoformat(r["time"].replace("Z", "+00:00"))
+            recent = when >= SINCE
+            frm, to = r["from"]["version"], r["to"]["version"]
+            name = f"{r['stack']} ({g.get('name')})"
+            if r["result"] == "rollback_failed":
+                issues.append(f"{name}: update to {to} failed and so did the rollback to {frm}; the app may be down")
+            elif r["result"] == "rolled_back":
+                msg = f"{name}: update to {to} wasn't healthy and was rolled back to {frm}"
+                (issues if recent else notes).append(msg + ("" if recent else " (still on the previous image)"))
+            elif r["result"] == "updated" and recent:
+                notes.append(f"{name} updated: {frm} -> {to}")
+            age = (NOW - when).days
+            if age > 8:
+                notes.append(f"{name}: no auto-update run for {age} days (weekly patch.yml)")
+            out.append({"host": g.get("name"), "stack": r["stack"], "result": r["result"], "time": r["time"],
+                        "from": frm, "to": to})
+    return sorted(out, key=lambda x: (x["host"], x["stack"]))
+
+
 def collect():
     facts = {"report": "phoenixstack-lab-report", "version": 1, "node": NODE,
              "generated": NOW.strftime("%Y-%m-%d %H:%M UTC"), "window": f"since {SINCE.strftime('%Y-%m-%d %H:%M UTC')}"}
     for name, fn in (("host", host), ("guests", guests), ("backups", backups), ("pbs", pbs), ("storage", storage),
                      ("zfs", zfs), ("disks", disks), ("certificates", certificates), ("firewall", firewall),
-                     ("databases", databases)):
+                     ("databases", databases), ("apps", apps)):
         facts[name] = fn()
     facts["issues"], facts["notes"], facts["check_errors"] = issues, notes, errors
     facts["status"] = "OK" if not issues else f"{len(issues)} issue" + ("s" if len(issues) != 1 else "")
