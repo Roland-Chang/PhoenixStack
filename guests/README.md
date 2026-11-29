@@ -850,7 +850,7 @@ image, its Authentik client and its 1Password item, archived).
 | --- | --- |
 | Logins | Through Authentik only. Users with Google, admins with password and TOTP (security keys are bound to `auth.int`). |
 | Accounts | Three family members match their Authentik accounts by email (group `Young`). One more has no Authentik account, so no way in until they get one. |
-| Break-glass | `svc_mealie`, admin, password account: set `password_login: true`, `apb docker.yml -l docker02`, log in at `/login?direct=1`. Used 2026-11-29 00:12–00:16 UTC to create the backup job's API token (admins can't reach Mealie through Authentik: it's public, and admin logins are limited to the admin sources). Its password: 1Password `(Docker) - Mealie` in `infrastructure` (`gqya622kl225ssha4w2quyku7a`). A non-work email is still to do. |
+| Break-glass | `svc_mealie`, admin, password account: set `password_login: true`, `apb docker.yml -l docker02`, log in at `/login?direct=1`. Used 2026-11-29 00:12–00:16 UTC to create the backup job's API token (admins can't reach Mealie through Authentik: it's public, and admin logins are limited to the admin sources). Its password: 1Password `(Mealie) - svc_mealie` in `infrastructure` (`gqya622kl225ssha4w2quyku7a`). A non-work email is still to do. |
 
 | Area | On docker-temp (read 2026-11-25) | On `docker02` |
 | --- | --- | --- |
