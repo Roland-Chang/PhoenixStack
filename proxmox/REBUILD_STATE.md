@@ -63,7 +63,7 @@ How things got here is in the git history (`git log -- proxmox/`).
 10. **1Password clean-up, after the rebuild** (reviewed 2026-11-20, deferred by the Young admin): retire the old design's items
     (its automation service account and tokens, the old Proxmox API fields, logins for guests that never ran),
     retire the -TEMP guests' items as their apps move, move items that aren't lab secrets out of the lab vaults,
-    keep lab secrets in `infrastructure`, and use one naming pattern, `(Category) - Name`. Two items in use don't
+    keep lab secrets in `Phoenix Stack` (moved from `infrastructure` 2026-11-29; `Brevo (Email SMTP)` left behind, its SSO field can't be moved by the CLI), and use one naming pattern, `(Category) - Name`. Two items in use don't
     follow it yet: `(Proxmox) Claude API` and `UniFi read-only export` (rename them, then their references in
     `pve01.conf`, `tools/unifi-export.sh` and the docs). The item-by-item list is kept outside this public repo.
 11. **UDM IPS and SSH**: the IPS takes repeated SSH for an outbound scan and blocks it for a few minutes, per

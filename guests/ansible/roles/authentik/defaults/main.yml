@@ -30,15 +30,15 @@ authentik_trusted_proxies: ["{{ hostvars['docker01'].ip }}/32", "{{ hostvars['do
 authentik_bootstrap_email: alerts@phoenixstack.net
 
 # 1Password references for the .env file, read once when the file is first written.
-authentik_op_secret_key: "op://infrastructure/433bhnakbk4j55mkyrtnv3uhce/password"
-authentik_op_db_password: "op://infrastructure/b7ycchopd2lagrf3jg4samuk5q/password"
-authentik_op_bootstrap_password: "op://infrastructure/gc5okp343bflwbgpv53o4ypm6i/password"
+authentik_op_secret_key: "op://p2acolh66j7c4f3bwldz222zom/756wouoysxvdepmp4ghpsuurpe/password"
+authentik_op_db_password: "op://p2acolh66j7c4f3bwldz222zom/caatzx7udf4gkxvywamvzrhfvq/password"
+authentik_op_bootstrap_password: "op://p2acolh66j7c4f3bwldz222zom/bupwgwogfzc2aovs2jbtgdfltu/password"
 
 # Google sign-in (decision 12): the OAuth client in Google Cloud (project PhoenixStack), 1Password
 # "(Google Cloud) - Authentik sign-in". Written once into .env.google (root only), like .env; the
 # blueprint reads them from there. Redirect URI at Google: https://auth.<public domain>/source/oauth/callback/google/
-authentik_op_google_client_id: "op://infrastructure/nso4imv4a5he4tc6pkhvnsgoia/username"
-authentik_op_google_client_secret: "op://infrastructure/nso4imv4a5he4tc6pkhvnsgoia/password"
+authentik_op_google_client_id: "op://p2acolh66j7c4f3bwldz222zom/awkgvzikahijphm54nsmqeuo6a/username"
+authentik_op_google_client_secret: "op://p2acolh66j7c4f3bwldz222zom/awkgvzikahijphm54nsmqeuo6a/password"
 
 # Our blueprints (templates/blueprints/*.j2), written to blueprints/ and mounted read-only.
 authentik_blueprints:

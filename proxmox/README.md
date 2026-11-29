@@ -116,7 +116,7 @@ new decision to make, not something already covered by this one.
 ### Phase 0: Prerequisites (no downtime)
 
 - [ ] iDRAC works from your workstation: virtual console **and** virtual media.
-- [ ] Create these in 1Password (`infrastructure` vault):
+- [ ] Create these in 1Password (`Phoenix Stack` vault; `infrastructure` until 2026-11-29):
   - new root password
   - `svc_proxmox` SMB credentials
   - the Brevo SMTP login and SMTP key (`xsmtpsib-…`, not the API key), and the From address, which must be a verified sender in Brevo
@@ -272,7 +272,7 @@ The `acme` stage asks you to accept Let's Encrypt's terms twice, once for PVE an
 After the `access` stage:
 
 - Log in as your admin user and enroll **TOTP** for it and for `root@pam`. Do this in the GUI: Datacenter → Permissions → Two Factor. Do the same in the PBS GUI (port 8007) after the `pbs` stage.
-- Update 1Password `infrastructure/(Proxmox) Claude API` (field `credential`) with the new `claude-audit@pve!discovery` token.
+- Update 1Password `Phoenix Stack/(Proxmox) Claude API` (field `credential`) with the new `claude-audit@pve!discovery` token.
 
 ### Phase 7: Restore guests
 
@@ -357,4 +357,4 @@ Start each guest and check it works. MAC addresses are kept, so DHCP leases don'
   - **Drive 4: from a 3-way mirror to two mirrors.** Take one drive out of the mirror: `zpool detach data <990-3-by-id>` (the pool stays a 2-way mirror). Clear it: `zpool labelclear -f <990-3-by-id>`. Dry run, and check the output shows two `mirror` groups: `zpool add -n data mirror <990-3-by-id> <990-4-by-id>`. Then run it without `-n`. Leaving out the word `mirror` would add two unprotected disks. Existing data stays on the first mirror; new writes spread across both.
   - **After each step:** update `ZFS_POOL_data_LAYOUT` to the pool's real layout (`zpool status data`) and commit, so the config matches the host.
 - **Changing admin networks:** edit `ADMIN_SOURCES`, then run `--apply --stage firewall`.
-- **ACME:** covers the PVE GUI (8006) and the PBS GUI (8007); each product renews its own certificate. The stage also re-creates the `pbs-local` storage so PVE reaches PBS by name: a pinned fingerprint would break backups at every renewal. Set `ACME_ENABLE="yes"`. This needs a Cloudflare token limited to the `phoenixstack.net` zone, with `DNS:Edit` and `Zone:Read` (1Password: `infrastructure` / `(Cloudflare) - PVE DNS Token`). Then run `--apply --stage acme`.
+- **ACME:** covers the PVE GUI (8006) and the PBS GUI (8007); each product renews its own certificate. The stage also re-creates the `pbs-local` storage so PVE reaches PBS by name: a pinned fingerprint would break backups at every renewal. Set `ACME_ENABLE="yes"`. This needs a Cloudflare token limited to the `phoenixstack.net` zone, with `DNS:Edit` and `Zone:Read` (1Password: `Phoenix Stack` / `(Cloudflare) - PVE DNS Token`). Then run `--apply --stage acme`.

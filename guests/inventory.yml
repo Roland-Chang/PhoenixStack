@@ -170,14 +170,14 @@ all:
           pg_databases:
             - name: authentik
               client: authentik01
-              password: "op://infrastructure/b7ycchopd2lagrf3jg4samuk5q/password"
+              password: "op://p2acolh66j7c4f3bwldz222zom/caatzx7udf4gkxvywamvzrhfvq/password"
             # L5h step 5, 1Password "(Open WebUI) - PostgreSQL" and "(n8n) - PostgreSQL".
             - name: openwebui
               client: docker01
-              password: "op://infrastructure/nxx6ggspf33jfzzkw3j3zgxd4u/password"
+              password: "op://p2acolh66j7c4f3bwldz222zom/jeep4ptoozssjj5d2rs36a5g2y/password"
             - name: n8n
               client: docker01
-              password: "op://infrastructure/gw2wglvujcbh4bqgl7krn24nsi/password"
+              password: "op://p2acolh66j7c4f3bwldz222zom/7ext6gcdxoedxg2uz7lyyts6ce/password"
         # Docker host for Services (L5d): the Services Traefik and the apps behind it.
         docker01:
           kind: vm
@@ -200,7 +200,7 @@ all:
           # NAS as svc_docker01 (1Password "(UNAS) - svc_docker01"): Media read-write for the admin apps' shared
           # uid (apps_media_uid), nothing else (2026-11-27; guests/README.md, "Admin apps to docker01").
           nas_username: svc_docker01
-          nas_op_password: "op://infrastructure/iq2klbzio3ykym3bvpvrirzjtm/password"
+          nas_op_password: "op://p2acolh66j7c4f3bwldz222zom/uilmcffxtwhu6k27splasmof3u/password"
           nas_mounts:
             - {share: Media, path: /mnt/nas/media, rw: true, owner: "{{ apps_media_uid }}"}
           routes:
@@ -316,10 +316,10 @@ all:
             - {port: 7777, proto: udp, source: any}          # satisfactory (game)
             - {port: 7777, proto: tcp, source: any}          # satisfactory (server API)
             - {port: 8888, proto: tcp, source: any}          # satisfactory (reliable messaging)
-          # AMP's admin (1Password "(AMP) - aaron") and licence (1Password "AMP Server Advanced", field
+          # AMP's admin (1Password "(AMP) - aaron") and licence (1Password "(AMP) - License", field
           # "license key"), read once, when ADS is created (role amp).
-          amp_op_admin_password: "op://infrastructure/zcbb4iamogtgnuhxcxp6fkmbkq/password"
-          amp_op_licence_key: "op://infrastructure/ohln4yjhl3mmoe6alvu24een6u/reg_code"
+          amp_op_admin_password: "op://p2acolh66j7c4f3bwldz222zom/phxqahirdtwt5ow4z2zmfsgkua/password"
+          amp_op_licence_key: "op://p2acolh66j7c4f3bwldz222zom/bbpp74bz45m4r7g3i5t4avvfie/reg_code"
         # Docker host for the DMZ (L5f): the public Traefik and the public apps behind it.
         # 443 from Cloudflare only; its routes are public names (routes_domain).
         docker02:
@@ -339,14 +339,14 @@ all:
           # Let's Encrypt: no Cloudflare token on this host. 1Password "(Cloudflare) - Origin CA
           # Certificate", two file attachments (PEM keeps its line breaks only in files, not in fields).
           traefik_cert: origin_ca
-          traefik_op_origin_cert: "op://infrastructure/lztixhdcrujfgcjpqkqnzq2kym/origin-cert.pem"
-          traefik_op_origin_key: "op://infrastructure/lztixhdcrujfgcjpqkqnzq2kym/origin-key.pem"
+          traefik_op_origin_cert: "op://p2acolh66j7c4f3bwldz222zom/jn4ovneuz6j7esaja3a5pfz7ei/origin-cert.pem"
+          traefik_op_origin_key: "op://p2acolh66j7c4f3bwldz222zom/jn4ovneuz6j7esaja3a5pfz7ei/origin-key.pem"
           # NAS as svc_docker02 (1Password "(UNAS) - svc_docker02"): Media read-only (it may only read it on
           # the NAS too); Podcasts read-write, for Audiobookshelf (uid 2001) only (share of its own, 2026-11-24);
           # Immich read-write for Immich (uid 2003) only, and Porter read-only for its external library
           # (shares and permissions 2026-11-25).
           nas_username: svc_docker02
-          nas_op_password: "op://infrastructure/cxeg5kim7a3wfgxhhs4najt4ye/password"
+          nas_op_password: "op://p2acolh66j7c4f3bwldz222zom/n4bbvewiczsodxxnvhxylkx6bq/password"
           nas_mounts:
             - {share: Media, path: /mnt/nas/media}
             - {share: Podcasts, path: /mnt/nas/podcasts, rw: true, owner: "{{ apps_catalog.audiobookshelf.uid }}"}
@@ -395,7 +395,7 @@ all:
             - {port: 32400, proto: tcp, source: any}
           # NAS as svc_plex01 (1Password "(UNAS) - svc_plex01"): Media read-only, nothing else.
           nas_username: svc_plex01
-          nas_op_password: "op://infrastructure/2ysigwqdmsfi3u7g3o3hm2gfhy/password"
+          nas_op_password: "op://p2acolh66j7c4f3bwldz222zom/gjvlnoyathq2rtavaln6ogokyq/password"
           nas_mounts:
             - {share: Media, path: /content}
           # Plex runs (since the switch, 2026-11-27); role plex: it starts only with its Preferences.xml.

@@ -1644,10 +1644,10 @@ stage_report() {
   ensure_file /usr/local/sbin/phoenix-lab-report 0755 <"${SCRIPT_DIR}/phoenix-lab-report"
   [[ $FILE_CHANGED == yes ]] && changed=yes
   ensure_file "${STATE_DIR}/lab-report.env" 0600 < <(printf '# Managed by pve-bootstrap (stage report)\nLAB_REPORT_URL=%s\n' "$LAB_REPORT_URL")
-  # The webhook's secret (1Password "(n8n) - Lab report webhook token"): prompted once, root-only.
+  # The webhook's secret (1Password "(n8n) - Lab webhooks token"): prompted once, root-only.
   if [[ -s $token ]]; then ok "$token"
   elif is_apply; then
-    read_secret LAB_REPORT_TOKEN "n8n webhook token (1Password: (n8n) - Lab report webhook token)"
+    read_secret LAB_REPORT_TOKEN "n8n webhook token (1Password: (n8n) - Lab webhooks token)"
     ensure_file "$token" 0600 --secret <<<"$LAB_REPORT_TOKEN"
     unset LAB_REPORT_TOKEN
   else

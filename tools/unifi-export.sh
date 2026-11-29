@@ -10,8 +10,8 @@
 # Login: a UniFi OS local admin with the Network "View Only" role (local access
 # only, so no UI.com SSO or MFA prompt). Its username and password are read from
 # 1Password at run time, never stored or printed:
-#   op://infrastructure/UniFi read-only export/username
-#   op://infrastructure/UniFi read-only export/password
+#   op://p2acolh66j7c4f3bwldz222zom/kboyb466by6fhqkutvhbsz3hre/username   ("UniFi read-only export", vault "Phoenix Stack")
+#   op://p2acolh66j7c4f3bwldz222zom/kboyb466by6fhqkutvhbsz3hre/password
 # Another UDM (the Porter gateway) has its own local account and item: --op-item.
 #
 # Secrets are removed before anything is written: UniFi names secret fields
@@ -22,7 +22,7 @@
 #   OP_ACCOUNT=<account id> tools/unifi-export.sh [--host 10.101.0.254] [--op-item ITEM] [--out DIR] [--insecure]
 #
 #   --op-item   the 1Password item holding this UDM's login: its ID or title in the
-#               infrastructure vault, or a full op://vault/item reference.
+#               "Phoenix Stack" vault, or a full op://vault/item reference.
 #   --insecure  accept the UDM's self-signed certificate (curl -k). Needed unless the
 #               UDM has a certificate your workstation trusts. Only use it on your own LAN/VPN.
 #
@@ -36,7 +36,7 @@ HOST="10.101.0.254"
 SITE="default"
 OUT=""
 INSECURE="no"
-OP_ITEM="op://infrastructure/UniFi read-only export"
+OP_ITEM="op://p2acolh66j7c4f3bwldz222zom/kboyb466by6fhqkutvhbsz3hre"   # "UniFi read-only export"
 
 while [[ $# -gt 0 ]]; do
   case $1 in
@@ -50,12 +50,12 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-: "${OP_ACCOUNT:?set OP_ACCOUNT to the PhoenixStack 1Password account (the default 1Password account has no infrastructure vault)}"
+: "${OP_ACCOUNT:?set OP_ACCOUNT to the PhoenixStack 1Password account (the default 1Password account has no Phoenix Stack vault)}"
 for cmd in curl jq; do
   command -v "$cmd" >/dev/null || { echo "missing: $cmd" >&2; exit 1; }
 done
 
-[[ $OP_ITEM == op://* ]] || OP_ITEM="op://infrastructure/${OP_ITEM}"
+[[ $OP_ITEM == op://* ]] || OP_ITEM="op://p2acolh66j7c4f3bwldz222zom/${OP_ITEM}"
 suffix=""
 [[ $HOST == 10.101.0.254 ]] || suffix="-${HOST}"
 OUT=${OUT:-"$HOME/phoenix-unifi-export/$(date +%Y%m%d-%H%M%S)${suffix}"}

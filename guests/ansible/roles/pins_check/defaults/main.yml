@@ -7,7 +7,7 @@
 pins_check_on_calendar: "Mon *-*-* 06:00:00 UTC"
 pins_check_webhook_path: pinned-versions
 # The same token as the nightly lab report's webhook (n8n credential "Lab report webhook token").
-pins_check_op_token: "op://infrastructure/jkomfewupssvkog73pc26pwhpy/password"
+pins_check_op_token: "op://p2acolh66j7c4f3bwldz222zom/lknd7e3cfcsa3faahomftpbco4/password"
 # A pin this many days behind (since the first newer release) goes to the top of the email.
 pins_check_attention_days: 60
 

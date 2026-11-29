@@ -22,10 +22,11 @@
 set -Eeuo pipefail
 umask 077    # state files and the fetched copy: owner only
 
-# 1Password references. Item IDs, not names: names with parentheses can't be used in op:// paths.
-TOKEN_REF="${TOKEN_REF:-op://infrastructure/77alo4tqtgsujttuvcwslaukwe/credential}"   # (Proxmox) - Terraform Token
+# 1Password references: vault and item IDs, not names (names with parentheses or spaces don't work in op:// paths).
+# Vault "Phoenix Stack" since 2026-11-29 (was "infrastructure"; moving an item gives it a new ID).
+TOKEN_REF="${TOKEN_REF:-op://p2acolh66j7c4f3bwldz222zom/uki7nbyhwdkzet37j7sii4wb5q/credential}"   # (Proxmox) - Terraform Token
 TOKEN_ID="terraform@pve!automation"
-STATE_VAULT="${STATE_VAULT:-infrastructure}"
+STATE_VAULT="${STATE_VAULT:-p2acolh66j7c4f3bwldz222zom}"   # vault "Phoenix Stack" (by ID: no space to quote)
 STATE_DOC="(Terraform) - Guests State"
 
 : "${OP_ACCOUNT:?set OP_ACCOUNT to the PhoenixStack 1Password account}"

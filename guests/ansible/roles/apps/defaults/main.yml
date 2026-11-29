@@ -74,7 +74,7 @@ apps_catalog:
     external_library: /mnt/nas/porter/PhotoArchive
     # 1Password "(Immich) - PostgreSQL" (user immich_db_user).
     env_op:
-      DB_PASSWORD: "op://infrastructure/auflj3qq4awwxhyaibzm3g2ayy/password"
+      DB_PASSWORD: "op://p2acolh66j7c4f3bwldz222zom/4mivdyrxxr73d6qvlv7coe767a/password"
 
   # The admin apps on docker01 (guests/README.md, "Admin apps to docker01"): LAN and VPN only, behind Authentik
   # (admins). All as apps_media_uid, the owner of docker01's writable Media mount, with no capabilities;
@@ -181,9 +181,9 @@ apps_catalog:
     # 1Password: "(Open WebUI) - PostgreSQL", "(Open WebUI) - Secret key", and "(Authentik) - Open WebUI
     # OIDC" (the client secret Authentik generated; copied into 1Password by hand).
     env_op:
-      DB_PASSWORD: "op://infrastructure/nxx6ggspf33jfzzkw3j3zgxd4u/password"
-      WEBUI_SECRET_KEY: "op://infrastructure/sehdjnsgvqr7sw5nqpywpn3xry/password"
-      OIDC_CLIENT_SECRET: "op://infrastructure/2mjxb6yip5neuqyfl2pomtlxkm/password"
+      DB_PASSWORD: "op://p2acolh66j7c4f3bwldz222zom/jeep4ptoozssjj5d2rs36a5g2y/password"
+      WEBUI_SECRET_KEY: "op://p2acolh66j7c4f3bwldz222zom/7pycjo4q7tmp2ljk5symtwyezu/password"
+      OIDC_CLIENT_SECRET: "op://p2acolh66j7c4f3bwldz222zom/saaucsyvilqm4hf3vvr37pp6ny/password"
   # n8n (L5h step 5): automations, admins only. Its database on pgsql01 (n8n, TLS without certificate
   # checks, as Authentik: pgsql01 has Debian's self-signed certificate). Behind Authentik forward-auth,
   # then its own owner login (OIDC needs n8n's paid Enterprise licence). N8N_ENCRYPTION_KEY encrypts every
@@ -197,8 +197,8 @@ apps_catalog:
     prune_hours: 336                          # 14 days
     # 1Password: "(n8n) - PostgreSQL", "(n8n) - Encryption key" (owner login: "(n8n) - Owner login").
     env_op:
-      DB_POSTGRESDB_PASSWORD: "op://infrastructure/gw2wglvujcbh4bqgl7krn24nsi/password"
-      N8N_ENCRYPTION_KEY: "op://infrastructure/u3hhqeapmfjszpay5m5ahmos74/password"
+      DB_POSTGRESDB_PASSWORD: "op://p2acolh66j7c4f3bwldz222zom/7ext6gcdxoedxg2uz7lyyts6ce/password"
+      N8N_ENCRYPTION_KEY: "op://p2acolh66j7c4f3bwldz222zom/xy7b6d26kermmabnl432bxeu4y/password"
 
   # Dynamic DNS (L5i): keeps the records that hold the home's WAN address current in Cloudflare. The
   # zone apex (proxied: every web name is a CNAME to it through the wildcard) and home (DNS-only: the game
@@ -214,7 +214,7 @@ apps_catalog:
     proxied: [phoenixstack.net]
     # 1Password "(Cloudflare) - DDNS Token".
     env_op:
-      CLOUDFLARE_API_TOKEN: "op://infrastructure/gnjvb5whbumfty4outq4m4ihki/credential"
+      CLOUDFLARE_API_TOKEN: "op://p2acolh66j7c4f3bwldz222zom/qky5ekeqxfpmzpmxxxhweohaym/credential"
 
   # IT-Tools: a static site served by nginx; no data, no settings, no login (public, decided 2026-11-25).
   # The image's nginx starts as root and hands off to its own user, so it keeps the four capabilities
@@ -246,7 +246,7 @@ apps_catalog:
     # 1Password "(Authentik) - Mealie OIDC". A staging copy needs its own client (route <route>-staging)
     # and its secret in env_op_staging; without one, staging runs with Mealie's own logins.
     env_op:
-      OIDC_CLIENT_SECRET: "op://infrastructure/parb3agp5afn7bdwf4r7pf5sly/password"
+      OIDC_CLIENT_SECRET: "op://p2acolh66j7c4f3bwldz222zom/ghrcpaiwpxc7pudfjkrbkjn2cy/password"
     env_op_staging: {}
     # Its own backups (decided 2026-11-28; guests/README.md, "App backups"): Mealie's admin API makes the same
     # zip as Admin → Backups, restorable there. Daily, newest `keep` kept. op_token: the 1Password reference
@@ -255,4 +255,4 @@ apps_catalog:
       port: 9000
       keep: 7
       on_calendar: "*-*-* 03:15:00 UTC"
-      op_token: "op://infrastructure/47luyoybmy4crkzfsd5ptwpc4u/credential"   # (Mealie) - Backup API token (svc_mealie)
+      op_token: "op://p2acolh66j7c4f3bwldz222zom/tywdmqhd4lrtx6keufhz7ek334/credential"   # (Mealie) - Backup API token (svc_mealie)
