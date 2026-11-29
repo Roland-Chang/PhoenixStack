@@ -1700,8 +1700,14 @@ down, only the `int.` names fail.
 The query never reached Pi-hole: neither resolver has ever logged a client in `10.2.x`, and pve01's firewall
 dropped nothing for `dns01`/`dns02` that hour (both log drops). The Young UDM's rule is in place (UniFi export).
 Public DNS answers the name (Cloudflare's addresses), so the `NXDOMAIN` comes from the Porter side: its forward
-policies, its own traffic not taking the tunnel, or the workstation not asking the Porter gateway. Next: step 3's
-`nslookup`, once against the gateway and once straight at `10.101.1.21`, and a read-only export of the Porter UDM.
+policies, its own traffic not taking the tunnel, or the workstation not asking the Porter gateway.
+Narrowed the same night with a read-only export of the Porter UDM (`10.2.1.254`, `tools/unifi-export.sh --op-item`)
+and test queries from the Young admin laptop to it: its two forward policies are there and enabled, PORTER DHCP
+hands out the gateway, no Porter rule blocks DNS. It answers public names but **times out** on `int.` names, and
+nothing reaches `dns01`/`dns02` (no Pi-hole query, no pve01 drop). So the Porter UDM's own queries to
+`10.101.1.21`/`.22` are lost between the two UDMs: routed elsewhere (it also has an IPsec tunnel `temp` to a third
+peer) or dropped on arrival. Next: logging on the Young UDM's `VPN -> Pi-hole (DNS)` and Vpn → Services block rules,
+then the route the Porter UDM picks for `10.101.1.21`.
 
 | Area | Decision | Why |
 | --- | --- | --- |
