@@ -129,6 +129,8 @@ all:
             - {port: 53, proto: tcp, source: lan}
             - {port: 53, proto: udp, source: 10.101.1.0/24}   # Services guests
             - {port: 53, proto: tcp, source: 10.101.1.0/24}
+            - {port: 53, proto: udp, source: 192.168.3.2/32}  # Porter UDM's own queries (int. forward), over Site Magic
+            - {port: 53, proto: tcp, source: 192.168.3.2/32}
             - {port: 443, proto: tcp, source: admin}
         # Second resolver on the same host: covers dns01's maintenance, not pve01's (decided 2026-11-21).
         dns02:
@@ -144,6 +146,8 @@ all:
             - {port: 53, proto: tcp, source: lan}
             - {port: 53, proto: udp, source: 10.101.1.0/24}   # Services guests
             - {port: 53, proto: tcp, source: 10.101.1.0/24}
+            - {port: 53, proto: udp, source: 192.168.3.2/32}  # Porter UDM's own queries (int. forward), over Site Magic
+            - {port: 53, proto: tcp, source: 192.168.3.2/32}
             - {port: 443, proto: tcp, source: admin}
         # PostgreSQL (L5c). Port 5432 opens per client, together with that client's database.
         pgsql01:

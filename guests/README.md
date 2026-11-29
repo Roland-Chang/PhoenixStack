@@ -1691,30 +1691,32 @@ Done when (checked 2026-11-22 through the UDM, `dig @10.1.1.254`):
 
 ### Porter LAN
 
-Started 2026-11-23: steps 1, 2 and 4 done, the tests (step 3) pending. The Porter gateway (a UDM at the Porter site, on the Young admin's UniFi account, so fully administered from there) gets the same forward as the Young UDM. Its queries
+Started 2026-11-23: steps 1, 2 and 4 done; step 3's gateway tests passed 2026-11-29, the admin machines' checks pending. The Porter gateway (a UDM at the Porter site, on the Young admin's UniFi account, so fully administered from there) gets the same forward as the Young UDM. Its queries
 reach Pi-hole over the BPorter site-to-site tunnel, so this UDM needs one new rule. Only names under
 `int.phoenixstack.net` change; every other lookup at Porter goes where it goes today. If pve01 or the tunnel is
 down, only the `int.` names fail.
 
-**2026-11-29: not working yet.** The Porter admin's browser got `NXDOMAIN` for `auth.int.phoenixstack.net`.
-The query never reached Pi-hole: neither resolver has ever logged a client in `10.2.x`, and pve01's firewall
-dropped nothing for `dns01`/`dns02` that hour (both log drops). The Young UDM's rule is in place (UniFi export).
-Public DNS answers the name (Cloudflare's addresses), so the `NXDOMAIN` comes from the Porter side: its forward
-policies, its own traffic not taking the tunnel, or the workstation not asking the Porter gateway.
-Narrowed the same night with a read-only export of the Porter UDM (`10.2.1.254`, `tools/unifi-export.sh --op-item`)
-and test queries from the Young admin laptop to it: its two forward policies are there and enabled, PORTER DHCP
-hands out the gateway, no Porter rule blocks DNS. It answers public names but **times out** on `int.` names, and
-nothing reaches `dns01`/`dns02` (no Pi-hole query, no pve01 drop). So the Porter UDM's own queries to
-`10.101.1.21`/`.22` are lost between the two UDMs: routed elsewhere (it also has an IPsec tunnel `temp` to a third
-peer) or dropped on arrival. Next: logging on the Young UDM's `VPN -> Pi-hole (DNS)` and Vpn → Services block rules,
-then the route the Porter UDM picks for `10.101.1.21`.
+**2026-11-29: fixed.** The Porter admin's browser got `NXDOMAIN` for `auth.int.phoenixstack.net`. Two causes, found
+in order:
+
+1. **Site Magic didn't share the lab networks.** The Porter UDM had no route to `10.101.x`, so its own forwarded
+   queries were lost (it answered public names, timed out on `int.` names, and nothing reached Pi-hole). The Young
+   admin added PHOENIX-PRIMARY-SERVICES, -MGMT and -DMZ to the Site Magic configuration.
+2. **The queries come from `192.168.3.2`**, an address of the Porter UDM itself, not from `10.2.1.x`, so pve01's
+   firewall dropped them at `dns01`/`dns02`. Allowed as a `/32` in their `firewall_in` (`tf apply`, 2 changed).
+
+Found with a read-only export of the Porter UDM (`10.2.1.254`, `tools/unifi-export.sh --op-item`), test queries
+from the Young admin laptop to it, Pi-hole's query log and pve01's firewall log. Not yet known: which interface
+`192.168.3.2` is (it also has `192.168.3.4`, possibly its two internet connections behind their modems). If it is a
+modem's DHCP lease it can change, or the source can move to `.4` on failover: the same symptom would come back
+(check pve01's firewall log for drops at `dns01`/`dns02` first).
 
 | Area | Decision | Why |
 | --- | --- | --- |
 | Porter UDM | Two DNS policies, **Forward Domain** `int.phoenixstack.net` → `10.101.1.21` and → `10.101.1.22`, as on the Young UDM. | The same setup at both sites; one place to turn it off. |
 | Porter LAN DHCP | DNS server **automatic** (the gateway), domain name `int.phoenixstack.net`. Change only what differs: if DHCP already hands out the gateway, leave it. | Devices use the forward only if they ask the Porter UDM. Short names (`pve01`) need the domain. |
 | Young UDM rule | **`VPN -> Pi-hole (DNS)`**: zone VPN → Services, source **any** in the VPN zone (the BPorter and RYoung tunnels, Teleport clients), destination `10.101.1.21` and `10.101.1.22`, port `53`, UDP and TCP, before the zone's block rule. Renamed 2026-11-29 from `Porter Gateway -> Pi-hole (DNS)`: it was built with source "any", not the gateway's address (UniFi export 2026-11-29). | VPN → Services is admin-only, and the gateways aren't admin sources. Source "any" also covers a gateway sending from its tunnel or WAN address, and RYoung later. Port 53 only, to the two resolvers only. |
-| Pi-hole firewall | Nothing new if the queries come from a `10.2.1.x` address: `dns01`/`dns02` already accept `53` from `lan` (includes `10.2.1.0/24`). If they come from the gateway's WAN or tunnel address, add that `/32` to their `firewall_in` (inventory) and run `tf plan`/`apply`. | Find out from Pi-hole's query log (step 3), not by guessing. |
+| Pi-hole firewall | The Porter UDM's queries come from **`192.168.3.2`** (2026-11-29), not `10.2.1.x`: that `/32` is in `dns01`'s and `dns02`'s `firewall_in` (inventory), port 53 UDP and TCP. | Found in pve01's firewall log and Pi-hole's query log, not guessed. |
 | Admin machines | The Porter admin's workstation (Windows) and laptop (macOS) keep hosts entries for `pve01` and its iDRAC (`10.101.0.11 pve01.int.phoenixstack.net pve01`, `10.101.0.1 idrac-pve01.int.phoenixstack.net`), so both still open by name when pve01, and with it Pi-hole, is down. The iDRAC matters most then. | The same fallback as the Young admin's machines. |
 
 Steps:
@@ -1733,9 +1735,9 @@ Steps:
 
 Done when:
 
-- [ ] Through the Porter gateway: internal names answer (`auth`, `pve01`, `idrac-pve01`) over UDP and TCP; an unknown internal name
-      gets NXDOMAIN; public names resolve.
-- [ ] Pi-hole's query log shows the Porter gateway's queries (and the source address is recorded above).
+- [x] Through the Porter gateway: internal names answer (`auth`, `pve01`, `idrac-pve01`) over UDP and TCP; an unknown internal name
+      gets NXDOMAIN; public names resolve. (2026-11-29, queried at `10.2.1.254` from the Young admin laptop.)
+- [x] Pi-hole's query log shows the Porter gateway's queries (and the source address is recorded above): `192.168.3.2`, both resolvers.
 - [ ] Failover: with `dns01` stopped, names still answer through `dns02`.
 - [ ] The Porter admin's workstation and laptop: `pve01.int.phoenixstack.net` and `auth.int.phoenixstack.net` resolve;
       `https://pve01.int.phoenixstack.net:8006` opens without a certificate warning.
