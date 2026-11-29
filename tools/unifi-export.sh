@@ -12,18 +12,22 @@
 # 1Password at run time, never stored or printed:
 #   op://infrastructure/UniFi read-only export/username
 #   op://infrastructure/UniFi read-only export/password
+# Another UDM (the Porter gateway) has its own local account and item: --op-item.
 #
 # Secrets are removed before anything is written: UniFi names secret fields
 # with an "x_" prefix (WiFi passphrases, VPN keys, device auth keys), and every
 # such field is deleted at any depth. WiFi settings (wlanconf) aren't exported.
 #
 # Usage:
-#   OP_ACCOUNT=<account id> tools/unifi-export.sh [--host 10.101.0.254] [--out DIR] [--insecure]
+#   OP_ACCOUNT=<account id> tools/unifi-export.sh [--host 10.101.0.254] [--op-item ITEM] [--out DIR] [--insecure]
 #
+#   --op-item   the 1Password item holding this UDM's login: its ID or title in the
+#               infrastructure vault, or a full op://vault/item reference.
 #   --insecure  accept the UDM's self-signed certificate (curl -k). Needed unless the
 #               UDM has a certificate your workstation trusts. Only use it on your own LAN/VPN.
 #
-# Output (default): ~/phoenix-unifi-export/<timestamp>/  — outside the repo, which is public.
+# Output (default): ~/phoenix-unifi-export/<timestamp>/ for the Young UDM, and
+# <timestamp>-<host>/ for any other --host — outside the repo, which is public.
 # =============================================================================
 set -Eeuo pipefail
 umask 077
@@ -39,6 +43,7 @@ while [[ $# -gt 0 ]]; do
     --host)     HOST=${2:?}; shift 2 ;;
     --site)     SITE=${2:?}; shift 2 ;;
     --out)      OUT=${2:?}; shift 2 ;;
+    --op-item)  OP_ITEM=${2:?}; shift 2 ;;
     --insecure) INSECURE="yes"; shift ;;
     -h|--help)  sed -n '2,/^# =====/p' "$0" | sed 's/^# \{0,1\}//; /^=====/d'; exit 0 ;;
     *)          echo "unknown argument: $1" >&2; exit 1 ;;
@@ -50,7 +55,10 @@ for cmd in curl jq op; do
   command -v "$cmd" >/dev/null || { echo "missing: $cmd" >&2; exit 1; }
 done
 
-OUT=${OUT:-"$HOME/phoenix-unifi-export/$(date +%Y%m%d-%H%M%S)"}
+[[ $OP_ITEM == op://* ]] || OP_ITEM="op://infrastructure/${OP_ITEM}"
+suffix=""
+[[ $HOST == 10.101.0.254 ]] || suffix="-${HOST}"
+OUT=${OUT:-"$HOME/phoenix-unifi-export/$(date +%Y%m%d-%H%M%S)${suffix}"}
 mkdir -p "$OUT"
 JAR=$(mktemp)
 trap 'rm -f "$JAR"' EXIT

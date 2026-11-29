@@ -1691,7 +1691,7 @@ Done when (checked 2026-11-22 through the UDM, `dig @10.1.1.254`):
 
 ### Porter LAN
 
-Started 2026-11-23: steps 1, 2 and 4 done, the tests (step 3) pending. The Porter gateway (a UDM, the Porter admin's) gets the same forward as the Young UDM. Its queries
+Started 2026-11-23: steps 1, 2 and 4 done, the tests (step 3) pending. The Porter gateway (a UDM at the Porter site, on the Young admin's UniFi account, so fully administered from there) gets the same forward as the Young UDM. Its queries
 reach Pi-hole over the BPorter site-to-site tunnel, so this UDM needs one new rule. Only names under
 `int.phoenixstack.net` change; every other lookup at Porter goes where it goes today. If pve01 or the tunnel is
 down, only the `int.` names fail.
