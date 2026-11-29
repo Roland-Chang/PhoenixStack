@@ -117,7 +117,7 @@ entries:
     state: present
     attrs:
       # Stated with the sources: Authentik validates the stage as a whole ("no user fields and no sources").
-      user_fields: [email, username]
+      user_fields: [username]   # admins log in by username only (2026-11-29)
       sources: []
 
   # The public login page (decision 16, 2026-11-29): auth.{{ public_domain }} gets a brand of its own whose login
