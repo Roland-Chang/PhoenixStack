@@ -1,0 +1,35 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# {{ stack.name }}'s own backup through its admin API (role apps, backup_job): create one, keep the newest
+# {{ apps_bj.keep }}, touch last-ok. Reaches the container directly on Docker's network (not through Traefik). The
+# token is a header file, so it never appears on a command line.
+set -euo pipefail
+NAME={{ stack.name }}
+HEADER={{ apps_bj_header }}
+KEEP={{ apps_bj.keep }}
+STAMP=/var/lib/phoenix-app-backup/$NAME.last-ok
+
+IP=$(docker inspect -f '{% raw %}{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}{% endraw %}' "$NAME" | awk '{print $1}')
+[ -n "$IP" ] || { echo "$NAME: container not running" >&2; exit 1; }
+URL="http://$IP:{{ apps_bj.port }}/api/admin/backups"
+
+curl -fsS --max-time 600 -H @"$HEADER" -X POST "$URL" -o /dev/null
+LIST=$(curl -fsS --max-time 60 -H @"$HEADER" "$URL")
+
+# Mealie lists its backups under "imports" ({name, date, size}). Only the backups this job makes are counted and
+# pruned: Mealie v3 names them mealie_v<version>_<date>.zip. Older ones (from docker-temp) are left alone.
+OLD=$(printf '%s' "$LIST" | python3 -c '
+import json, re, sys
+keep = int(sys.argv[1])
+files = [f for f in json.load(sys.stdin).get("imports", []) if re.fullmatch(r"mealie_v[0-9.]+_[0-9.]+\.zip", f.get("name", ""))]
+files.sort(key=lambda f: f.get("date", ""), reverse=True)
+print("\n".join(f["name"] for f in files[keep:]))
+newest = files[0]["name"] if files else "none"
+print(f"{len(files)} backups, newest {newest}", file=sys.stderr)
+' "$KEEP")
+for f in $OLD; do
+  curl -fsS --max-time 60 -H @"$HEADER" -X DELETE "$URL/$f" -o /dev/null
+  echo "$NAME: deleted old backup $f"
+done
+touch "$STAMP"
+echo "$NAME: backup done"

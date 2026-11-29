@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description={{ stack.name }}'s own backup, daily (role apps)
+
+[Timer]
+OnCalendar={{ apps_bj.on_calendar }}
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

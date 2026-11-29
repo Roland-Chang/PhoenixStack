@@ -38,6 +38,8 @@ apps_media_downloads: "/mnt/nas/media/###Downloads"
 #                            in their database), changed from inside the container (its API key stays there)
 #                    A file setting stops the app, edits the file, starts it. A dry run lists what differs.
 #                    The app's content (libraries, indexers, profiles, users) is data, restored from backups.
+#   backup_job       an app's own backup through its API, on a timer (Mealie): {port, keep, on_calendar, op_token};
+#                    tasks/backup_job.yml. patch.yml checks each job's last-ok weekly.
 apps_catalog:
   # Audiobookshelf. Same paths inside the container as on docker-temp (its database stores them).
   # Audiobooks read-only from the NAS (Media); podcasts read-write on the NAS share Podcasts (they're
@@ -235,3 +237,11 @@ apps_catalog:
     env_op:
       OIDC_CLIENT_SECRET: "op://infrastructure/parb3agp5afn7bdwf4r7pf5sly/password"
     env_op_staging: {}
+    # Its own backups (decided 2026-11-28; guests/README.md, "App backups"): Mealie's admin API makes the same
+    # zip as Admin → Backups, restorable there. Daily, newest `keep` kept. op_token: the 1Password reference
+    # of an admin's Mealie API token, written to docker02 once; empty: no job (a dry run says so).
+    backup_job:
+      port: 9000
+      keep: 7
+      on_calendar: "*-*-* 03:15:00 UTC"
+      op_token: "op://infrastructure/47luyoybmy4crkzfsd5ptwpc4u/credential"   # (Mealie) - Backup API token (svc_mealie)

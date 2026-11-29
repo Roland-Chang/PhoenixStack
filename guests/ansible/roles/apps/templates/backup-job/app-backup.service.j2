@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+[Unit]
+Description={{ stack.name }}'s own backup through its API (role apps)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/{{ stack.name }}-backup

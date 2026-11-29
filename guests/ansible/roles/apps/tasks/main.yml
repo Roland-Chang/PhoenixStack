@@ -120,6 +120,15 @@
     label: "{{ stack.name }}"
   when: not docker_dry_new
 
+# An app's own backups through its API, on a timer (apps_catalog `backup_job`). Production stacks only.
+- name: App backup jobs
+  ansible.builtin.include_tasks: backup_job.yml
+  loop: "{{ apps_stacks | rejectattr('staging') | selectattr('app', 'in', apps_catalog | dict2items | selectattr('value.backup_job', 'defined') | map(attribute='key') | list) | list }}"
+  loop_control:
+    loop_var: stack
+    label: "{{ stack.name }}"
+  when: not docker_dry_new
+
 # An app taken out of `apps` (or `apps_staging`) is not stopped or deleted here: its folder holds its data.
 # This only reports it; the steps are in guests/README.md, "Removing an app". (traefik: role traefik.)
 - name: Stack folders on the host

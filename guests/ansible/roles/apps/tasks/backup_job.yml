@@ -1,0 +1,88 @@
+# One app's own backup through its API (apps_catalog `backup_job`), on a systemd timer: today Mealie. The API
+# token is an admin's, from 1Password, written once to a root-only header file and handed to curl as a file
+# (never on a command line). After a good run the job touches last-ok, which patch.yml checks weekly.
+
+- name: "{{ stack.name }}: backup job settings"
+  ansible.builtin.set_fact:
+    apps_bj: "{{ apps_catalog[stack.app].backup_job }}"
+    apps_bj_header: "/etc/phoenixstack/{{ stack.name }}-backup.header"
+
+- name: "{{ stack.name }}: no backup job yet (no API token in the inventory)"
+  ansible.builtin.debug:
+    msg: "backup_job.op_token is empty: create the token in Mealie, put it in 1Password, set op_token"
+  when: apps_bj.op_token | length == 0
+
+- name: "{{ stack.name }}: backup job"
+  when: apps_bj.op_token | length > 0
+  block:
+    - name: "{{ stack.name }}: folders for the token and last-ok"
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: /etc/phoenixstack, mode: "0750"}
+        - {path: /var/lib/phoenix-app-backup, mode: "0755"}
+
+    - name: "{{ stack.name }}: is the token's header file there?"
+      ansible.builtin.stat:
+        path: "{{ apps_bj_header }}"
+      register: apps_bj_header_file
+
+    - name: "{{ stack.name }}: API token (header file, root only), from 1Password the first time"
+      ansible.builtin.copy:
+        content: "Authorization: Bearer {{ lookup('ansible.builtin.pipe', 'op read ' ~ (apps_bj.op_token | quote)) }}\n"
+        dest: "{{ apps_bj_header }}"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      when: not apps_bj_header_file.stat.exists and not ansible_check_mode
+
+    - name: "{{ stack.name }}: API token (dry run, 1Password not read)"
+      ansible.builtin.debug:
+        msg: "{{ apps_bj_header }} would be written from 1Password"
+      when: not apps_bj_header_file.stat.exists and ansible_check_mode
+
+    - name: "{{ stack.name }}: backup script"
+      ansible.builtin.template:
+        src: backup-job/app-backup.sh.j2
+        dest: "/usr/local/sbin/{{ stack.name }}-backup"
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "{{ stack.name }}: service and timer"
+      ansible.builtin.template:
+        src: "backup-job/app-backup.{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ stack.name }}-backup.{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [service, timer]
+      register: apps_bj_units
+
+    - name: "{{ stack.name }}: load the units"
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+      when: apps_bj_units is changed
+
+    - name: "{{ stack.name }}: timer on"
+      ansible.builtin.systemd_service:
+        name: "{{ stack.name }}-backup.timer"
+        enabled: true
+        state: started
+      when: not (ansible_check_mode and apps_bj_units is changed)
+
+    - name: "{{ stack.name }}: has a backup ever succeeded?"
+      ansible.builtin.stat:
+        path: "/var/lib/phoenix-app-backup/{{ stack.name }}.last-ok"
+      register: apps_bj_last_ok
+
+    - name: "{{ stack.name }}: first backup now (so a broken job shows today, not tonight)"
+      ansible.builtin.systemd_service:
+        name: "{{ stack.name }}-backup.service"
+        state: started
+      when: not apps_bj_last_ok.stat.exists and not ansible_check_mode

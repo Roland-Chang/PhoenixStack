@@ -129,3 +129,23 @@
           - (ansible_facts['date_time']['epoch'] | int - db_dump_last_ok.stat.mtime | int) < 26 * 3600
         fail_msg: "No good dump in 26 hours: see 'journalctl -u db-dump' on {{ inventory_hostname }}"
         success_msg: "Last good dump: {{ '%Y-%m-%d %H:%M' | strftime(db_dump_last_ok.stat.mtime | int) }}"
+
+# Apps' own backup jobs (role apps, backup_job): each touches its last-ok after a good run.
+- name: App backup jobs are current
+  hosts: docker*
+  tasks:
+    - name: App backup jobs on this host
+      ansible.builtin.find:
+        paths: /var/lib/phoenix-app-backup
+        patterns: "*.last-ok"
+      register: app_backup_stamps
+
+    - name: Each job succeeded in the last 26 hours
+      ansible.builtin.assert:
+        that:
+          - (ansible_facts['date_time']['epoch'] | int - item.mtime | int) < 26 * 3600
+        fail_msg: "{{ item.path | basename }}: no good backup in 26 hours: see 'journalctl -u {{ item.path | basename | regex_replace('\\.last-ok$', '') }}-backup'"
+        success_msg: "{{ item.path | basename }}: last good backup {{ '%Y-%m-%d %H:%M' | strftime(item.mtime | int) }}"
+      loop: "{{ app_backup_stamps.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"

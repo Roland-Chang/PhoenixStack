@@ -850,7 +850,7 @@ image, its Authentik client and its 1Password item, archived).
 | --- | --- |
 | Logins | Through Authentik only. Users with Google, admins with password and TOTP (security keys are bound to `auth.int`). |
 | Accounts | Three family members match their Authentik accounts by email (group `Young`). One more has no Authentik account, so no way in until they get one. |
-| Break-glass | `svc_mealie`, admin, password account: set `password_login: true`, `apb docker.yml -l docker02`, log in at `/login?direct=1`. Its password: 1Password `(Docker) - Mealie` in `infrastructure` (`gqya622kl225ssha4w2quyku7a`). A non-work email is still to do. |
+| Break-glass | `svc_mealie`, admin, password account: set `password_login: true`, `apb docker.yml -l docker02`, log in at `/login?direct=1`. Used 2026-11-29 00:12–00:16 UTC to create the backup job's API token (admins can't reach Mealie through Authentik: it's public, and admin logins are limited to the admin sources). Its password: 1Password `(Docker) - Mealie` in `infrastructure` (`gqya622kl225ssha4w2quyku7a`). A non-work email is still to do. |
 
 | Area | On docker-temp (read 2026-11-25) | On `docker02` |
 | --- | --- | --- |
@@ -1525,7 +1525,7 @@ rollback quick (the update procedure relies on them).
 | Sonarr, Radarr | Scheduled, in `/config/Backups` | Both had `/backup/` (docker-temp's path, not mounted here: scheduled backups went nowhere). Fixed 2026-11-28 (Sonarr by hand, Radarr by the role); now kept by [App settings in code](#app-settings-in-code) |
 | Audiobookshelf | Nightly 01:30, `metadata/backups` | Running |
 | Immich | Nightly 02:00, database dumps on the NAS share `Immich` (`backups/`) | Running |
-| Mealie | `data/backups`, by hand (Admin → Backups) | None since June 2026 (two from docker-temp). A weekly backup through its API: with decision 14's build |
+| Mealie | **Daily 03:15 UTC** through its admin API (role `apps`, `backup_job`: timer `mealie-backup` on `docker02`), newest 7 of its own (`mealie_v<version>_<date>.zip`) kept; the same zip as Admin → Backups, restorable there | Running since 2026-11-29 (first two by hand, 90 MB each). The two older ones from docker-temp (2025-12, 2026-05) are left alone. Token: `svc_mealie`'s, 1Password `(Mealie) - Backup API token`, on `docker02` in `/etc/phoenixstack/mealie-backup.header` (root only). `patch.yml` checks `last-ok` weekly |
 | Authentik, n8n, Open WebUI | Nightly dumps on `pgsql01` (06:30 UTC) | Running (n8n and Open WebUI hold data from 2026-11-29's dump on) |
 | autobrr | A database copy before each of its own upgrades | Enough |
 | SABnzbd, Libation, LibraForge, MeTube | None built in | The VM backup only (small configs; Libation's master key is in `config-internal`) |
