@@ -1559,7 +1559,7 @@ the address changes.
    | Server | Instance | From | Game port, RCON | Factorio, mods | Allowlist, admin | State |
    | --- | --- | --- | --- | --- | --- | --- |
    | `factorio-7x` | `factorio-7x01` | `FactorioAaron01`, `default.zip` (2.0.77) | `34198/udp`, `27102` | 2.1.25; Space Age, AAI Containers 0.4.0, AAI Loaders 0.3.0, Better Ammo Better Range 1.2.2, Lawn Mower 0.2.2 | the Young admin; admin the same | **Live 2026-11-28.** LAN test passed (save loaded, mods synced); name `factorio-7x` → `games`; UDM forward `34198/udp`; joined by name from outside the home network |
-   | `factorio-314` | `factorio-31401` | `Factorio31401`, `_autosave3` (copied as `default.zip`) | `34197/udp`, `27101` | same | the Young and Porter admins; admin the Young admin (admin list written before the first start) | **Live 2026-11-28.** Save loaded, migrations applied; LAN test passed; name `factorio-314` → `games`; UDM forward `34197/udp`. The Porter admin's first join (confirms his username): to do |
+   | `factorio-314` | `factorio-31401` | `Factorio31401`, `_autosave3` (copied as `default.zip`) | `34197/udp`, `27101` | same | the Young and Porter admins; admin the Young admin (admin list written before the first start) | **Live 2026-11-28.** Save loaded, migrations applied; LAN test passed; name `factorio-314` → `games`; UDM forward `34197/udp`. The Porter admin's first join 2026-11-29 02:21 confirmed their username (already on the allowlist) |
 5. **Later:** ARK ASE, as another instance.
 
 ## Updating apps
