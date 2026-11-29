@@ -130,6 +130,34 @@
         fail_msg: "No good dump in 26 hours: see 'journalctl -u db-dump' on {{ inventory_hostname }}"
         success_msg: "Last good dump: {{ '%Y-%m-%d %H:%M' | strftime(db_dump_last_ok.stat.mtime | int) }}"
 
+# PostgreSQL's connections (incident 2026-11-29: they ran out and Authentik's logins failed).
+- name: Database connections have room
+  hosts: pgsql*
+  tasks:
+    - name: Connections in use, and the limit for non-superusers
+      ansible.builtin.command:
+        argv:
+          - psql
+          - -At
+          - -c
+          - >-
+            SELECT (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'),
+                   current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int
+      become: true
+      become_user: postgres
+      register: pg_conns
+      changed_when: false
+
+    - name: Under {{ (postgresql_connections_max_used | default(0.8) * 100) | int }}% of the connections in use
+      vars:
+        used: "{{ pg_conns.stdout.split('|')[0] | int }}"
+        limit: "{{ pg_conns.stdout.split('|')[1] | int }}"
+      ansible.builtin.assert:
+        that:
+          - used | int < (limit | int * (postgresql_connections_max_used | default(0.8))) | int
+        fail_msg: "{{ used }} of {{ limit }} connections in use: see pg_stat_activity (an app leaking connections?)"
+        success_msg: "{{ used }} of {{ limit }} connections in use"
+
 # Apps' own backup jobs (role apps, backup_job): each touches its last-ok after a good run.
 - name: App backup jobs are current
   hosts: docker*

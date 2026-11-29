@@ -178,6 +178,35 @@
     label: "{{ item.name }}"
   when: not postgresql_dry_new and not postgresql_dry_driver
 
+# Abandoned idle connections end after a while (postgresql_idle_session_timeout; incident 2026-11-29).
+- name: Idle session limit of each app role, now
+  community.postgresql.postgresql_query:
+    query: >-
+      SELECT coalesce((SELECT split_part(s, '=', 2) FROM pg_db_role_setting d, unnest(d.setconfig) s
+                       WHERE d.setrole = (SELECT oid FROM pg_roles WHERE rolname = %(role)s)
+                         AND d.setdatabase = 0 AND s LIKE 'idle_session_timeout=%%'), '') AS current
+    named_args:
+      role: "{{ item.name }}"
+  become: true
+  become_user: postgres
+  loop: "{{ pg_databases | default([]) }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: postgresql_idle_now
+  check_mode: false
+  changed_when: false
+  when: not postgresql_dry_new and not postgresql_dry_driver and item.name not in postgresql_new_dbs
+
+- name: Idle session limit of each app role
+  community.postgresql.postgresql_query:
+    query: "ALTER ROLE \"{{ item.item.name }}\" SET idle_session_timeout = '{{ item.item.idle_session_timeout | default(postgresql_idle_session_timeout) }}'"
+  become: true
+  become_user: postgres
+  loop: "{{ postgresql_idle_now.results | default([]) | selectattr('query_result', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.item.name }}: '{{ item.query_result[0].current }}' -> '{{ item.item.idle_session_timeout | default(postgresql_idle_session_timeout) }}'"
+  when: item.query_result[0].current != (item.item.idle_session_timeout | default(postgresql_idle_session_timeout))
+
 # By default every role may connect to every database; pg_hba already limits that, this too.
 - name: Only the owner connects (no CONNECT for PUBLIC)
   community.postgresql.postgresql_privs:

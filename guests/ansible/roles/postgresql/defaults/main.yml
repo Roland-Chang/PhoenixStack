@@ -20,3 +20,11 @@ postgresql_effective_cache_mb: "{{ (memory | int * 0.75) | int }}"
 postgresql_dump_dir: /var/backups/db-dump
 postgresql_dump_time: "06:30"
 postgresql_dump_keep_days: 7
+
+# App roles' idle connections are closed after this (incident 2026-11-29: Authentik's kept connections leaked until
+# all 100 were used and logins failed). Longer than any app keeps a connection for reuse (Authentik: 5 minutes,
+# CONN_MAX_AGE), so only abandoned ones are closed; apps that test a connection before reuse just reconnect.
+# Per role, for new sessions; a pg_databases entry may set its own `idle_session_timeout`.
+postgresql_idle_session_timeout: 10min
+# Connection use (of max_connections minus the superuser reserve) above which patch.yml fails.
+postgresql_connections_max_used: 0.8
