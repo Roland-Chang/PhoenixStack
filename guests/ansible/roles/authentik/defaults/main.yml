@@ -67,3 +67,11 @@ authentik_oidc_apps: >-
   {%- endfor -%}
   {%- endfor -%}
   {{ out }}
+
+# Branding of both brands (blueprint phoenix-people): the title, and image files in Authentik's media folder
+# (uploaded through the UI; covered by the VM backup, not in this public repo).
+authentik_branding:
+  title: PhoenixStack
+  logo: phoenix.png
+  favicon: phoenix-logo.png
+  background: jpanchal_city.jpg

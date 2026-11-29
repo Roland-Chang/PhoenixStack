@@ -109,14 +109,16 @@ entries:
       promoted: true
       enabled: true
 
-  # The "Sign in with Google" button on the default login page (auth.int: admins type a username there).
+  # The default login page (auth.int, admins): username, password and security key only. No Google button:
+  # Google logins refuse admins (above), and family use the public page (2026-11-29).
   - model: authentik_stages_identification.identificationstage
     identifiers:
       name: default-authentication-identification
     state: present
     attrs:
-      sources:
-        - !KeyOf google
+      # Stated with the sources: Authentik validates the stage as a whole ("no user fields and no sources").
+      user_fields: [email, username]
+      sources: []
 
   # The public login page (decision 16, 2026-11-29): auth.{{ public_domain }} gets a brand of its own whose login
   # flow shows only "Sign in with Google", no username field. The people who use the public name sign in with
@@ -159,7 +161,24 @@ entries:
     state: present
     attrs:
       default: false
-      branding_title: PhoenixStack
+      branding_title: {{ authentik_branding.title }}
+      branding_logo: {{ authentik_branding.logo }}
+      branding_favicon: {{ authentik_branding.favicon }}
+      branding_default_flow_background: {{ authentik_branding.background }}
       flow_authentication: !KeyOf public-login
       flow_invalidation: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
       flow_user_settings: !Find [authentik_flows.flow, [slug, default-user-settings-flow]]
+      flow_request: !Find [authentik_flows.flow, [slug, default-request]]
+
+  # The default brand (every other name, auth.int among them): its branding in code too (set in the UI first,
+  # 2026-11; the image files live in Authentik's media folder, uploaded through the UI, not in this repo).
+  - model: authentik_brands.brand
+    identifiers:
+      domain: authentik-default
+    state: present
+    attrs:
+      default: true
+      branding_title: {{ authentik_branding.title }}
+      branding_logo: {{ authentik_branding.logo }}
+      branding_favicon: {{ authentik_branding.favicon }}
+      branding_default_flow_background: {{ authentik_branding.background }}

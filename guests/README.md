@@ -661,13 +661,21 @@ admin pages or the lab. Same for the Porter admin, when they want the public app
 | Name | Who | Login page |
 | --- | --- | --- |
 | `auth.phoenixstack.net` (public; the public apps send people here) | Family, friends, admins' personal identities | Brand for that domain, flow `phoenix-public-authentication`: only "Sign in with Google", no username field |
-| `auth.int.phoenixstack.net` (LAN, VPN) | Admins, `akadmin` | Default brand and flow, unchanged: username, password, security key |
+| `auth.int.phoenixstack.net` (LAN, VPN) | Admins, `akadmin` | Default brand and flow: username, password, security key; **no Google button** (removed 2026-11-29: Google logins refuse admins) |
 
 Why: people on the public name sign in with Google and have no password; with a username field first, typing a
 Google address there led to a password prompt they couldn't answer. Admins are refused on the public name anyway
 (S3), and Google logins refuse admins (decision 12). Checked 2026-11-29 through Authentik's API (`/core/brands/current`
 and the flow executor) on both names. Rollback: the brand entry `state: absent`, and the public name falls back to
 the default flow. App break-glass logins (`svc_mealie`, Audiobookshelf's root) don't use these pages.
+
+Both brands carry the same branding, in code since 2026-11-29 (`authentik_branding` in the role's defaults): title
+`PhoenixStack`, logo `phoenix.png`, favicon `phoenix-logo.png`, background `jpanchal_city.jpg`, request flow
+`default-request`. The image files were uploaded through the UI and live in Authentik's media folder (VM backup),
+not in this repo. A blueprint entry for the default identification stage must state `user_fields` with `sources`:
+Authentik validates the stage as a whole, and the first try (`sources: []` alone) failed with "no user fields and
+no sources" (the whole blueprint then applies nothing). Check a blueprint before relying on it: its status in
+Customization → Blueprints, or `Importer(...).validate()` in `ak shell`.
 
 ### Authentik recovery
 
