@@ -10,7 +10,7 @@ name: {{ stack.name }}
 
 services:
   libraforge:
-    image: ghcr.io/coconautilus17/libraforge:{{ stack.version or app.version }}
+    image: ghcr.io/coconautilus17/libraforge:{{ stack.tag }}
     container_name: libraforge
     restart: unless-stopped
     user: "{{ app.uid }}:{{ app.uid }}"

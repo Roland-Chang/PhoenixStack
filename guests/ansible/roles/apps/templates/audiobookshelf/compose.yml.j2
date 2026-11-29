@@ -10,7 +10,7 @@ name: {{ stack.name }}
 
 services:
   audiobookshelf:
-    image: ghcr.io/advplyr/audiobookshelf:{{ stack.version or apps_catalog.audiobookshelf.version }}
+    image: ghcr.io/advplyr/audiobookshelf:{{ stack.tag }}
     container_name: {{ stack.name }}
     restart: unless-stopped
     user: "{{ apps_catalog.audiobookshelf.uid }}:{{ apps_catalog.audiobookshelf.uid }}"

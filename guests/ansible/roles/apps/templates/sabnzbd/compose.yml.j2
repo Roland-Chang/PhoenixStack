@@ -9,7 +9,7 @@ name: {{ stack.name }}
 
 services:
   sabnzbd:
-    image: lscr.io/linuxserver/sabnzbd:{{ stack.version or app.version }}
+    image: lscr.io/linuxserver/sabnzbd:{{ stack.tag }}
     container_name: sabnzbd
     restart: unless-stopped
     user: "{{ app.uid }}:{{ app.uid }}"

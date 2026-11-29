@@ -10,7 +10,8 @@
   loop: "{{ apps + (apps_staging | map(attribute='app') | list) }}"
 
 # Each stack: its app, its name (<app>, or <app>-staging), staging or not, the version a staging copy
-# tries (empty: the app's pinned one), and its data folders.
+# tries (empty: the app's pinned one), its image tag (that version, else the auto tier's channel, else the
+# pin), and its data folders.
 - name: Stacks on this host, start
   ansible.builtin.set_fact:
     apps_stacks: []
@@ -23,6 +24,8 @@
            'staging': item.staging,
            'name': item.app ~ ('-staging' if item.staging else ''),
            'version': item.version | default(''),
+           'tag': (item.version | default('')) or apps_catalog[item.app].get('channel')
+                  or apps_catalog[item.app].get('version'),
            'folders': apps_catalog[item.app].folders
                       + ((apps_catalog[item.app].staging_folders | default([])) if item.staging else []),
            'env_op': apps_catalog[item.app]['env_op_staging' if item.staging else 'env_op'] | default({})}] }}
@@ -82,6 +85,39 @@
     label: "{{ item.item.name }}"
   no_log: true
   when: not item.stat.exists
+
+# The auto tier's weekly update (decision 14), run by patch.yml (tasks/update.yml); also by hand.
+- name: phoenix-app-update (auto-tier updates with rollback)
+  ansible.builtin.copy:
+    src: phoenix-app-update
+    dest: /usr/local/sbin/phoenix-app-update
+    owner: root
+    group: root
+    mode: "0755"
+
+# A stack moving from a pin to a channel: point the channel tag at the image it runs now, so the deploy below
+# finds it and pulls nothing (only phoenix-app-update brings new images, with its health check and rollback).
+- name: Auto tier, the first time - the channel tag starts at the running image
+  ansible.builtin.shell: |
+    set -eu
+    c={{ item.name | quote }}; ch={{ apps_catalog[item.app].channel | quote }}
+    docker inspect "$c" >/dev/null 2>&1 || { echo "not running"; exit 0; }
+    ref=$(docker inspect --format '{{ '{{' }}.Config.Image{{ '}}' }}' "$c")
+    repo=${ref%%@*}; repo=${repo%:*}
+    if docker image inspect "$repo:$ch" >/dev/null 2>&1; then echo "present: $repo:$ch"; exit 0; fi
+    if [ {{ ansible_check_mode | string | quote }} = True ]; then echo "would tag: $repo:$ch"; exit 0; fi
+    docker tag "$(docker inspect --format '{{ '{{' }}.Image{{ '}}' }}' "$c")" "$repo:$ch"
+    echo "tagged: $repo:$ch"
+  loop: >-
+    {{ apps_stacks | rejectattr('staging')
+       | selectattr('app', 'in', apps_catalog | dict2items | selectattr('value.update', 'defined')
+                                 | selectattr('value.update', 'equalto', 'auto') | map(attribute='key') | list)
+       | list }}
+  loop_control:
+    label: "{{ item.name }}"
+  register: apps_channel_tag
+  check_mode: false
+  changed_when: apps_channel_tag.stdout is match('(tagged|would tag)')
 
 - name: Compose files
   ansible.builtin.template:

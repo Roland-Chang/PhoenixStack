@@ -1568,15 +1568,15 @@ the address changes.
 
 ## Updating apps
 
-**Designed 2026-11-28 (decision 14), not built yet.** Apps get updates by tier: the ones that hold little of value
+**Designed 2026-11-28 (decision 14); the auto tier built 2026-11-29, the weekly notice not yet.** Apps get updates by tier: the ones that hold little of value
 update themselves weekly; the ones holding people's data, or everyone's login, stay pinned and are updated by hand,
 after a weekly notice says a new version is out.
 
 | Tier | Apps (host) | How they update | Why |
 | --- | --- | --- | --- |
 | **Auto** (was "low") | IT-Tools (`docker02`), cloudflare-ddns, MeTube, autobrr (`docker01`) | Weekly, by themselves, on a release channel | No data worth a restore; a bad version is undone in minutes |
-| **Auto** (was "medium") | Radarr, SABnzbd, Libation, LibraForge (`docker01`) | Weekly, by themselves, on a release channel | Own data, but rarely broken by an update; their own backups or the nightly VM backup for a restore ([App backups](#app-backups)) |
-| **Pinned** | Immich, Audiobookshelf, Mealie (`docker02`); Authentik, Traefik (both hosts); n8n, Open WebUI, **Sonarr** (`docker01`); Ollama, llama-server (`ai01`) | By hand: the weekly notice, release notes, staging where data matters ([decision 11](#staging)), then the new pin in git | People's photos, books and recipes; everyone's login and every route; n8n and Open WebUI migrate their databases on `pgsql01`, and n8n runs the lab report. Sonarr: see below |
+| **Auto** (was "medium") | Radarr, SABnzbd, LibraForge (`docker01`) | Weekly, by themselves, on a release channel | Own data, but rarely broken by an update; their own backups or the nightly VM backup for a restore ([App backups](#app-backups)) |
+| **Pinned** | Immich, Audiobookshelf, Mealie (`docker02`); Authentik, Traefik (both hosts); n8n, Open WebUI, **Sonarr**, **Libation** (`docker01`); Ollama, llama-server (`ai01`) | By hand: the weekly notice, release notes, staging where data matters ([decision 11](#staging)), then the new pin in git | People's photos, books and recipes; everyone's login and every route; n8n and Open WebUI migrate their databases on `pgsql01`, and n8n runs the lab report. Sonarr: see below. Libation (2026-11-29): its `latest` tag carries release candidates, and it has no stable channel |
 | Not apps | PostgreSQL, Debian, Docker itself | `patch.yml`, weekly ([Guest patching](#guest-patching)) | Unchanged |
 | Not apps | The game servers (`amp01`) | AMP's Update and Start ([L5i](#l5i-game-servers-amp01)) | Players' clients force the version |
 
@@ -1625,18 +1625,25 @@ runs); an API setting changes it live. Now in code: Sonarr and Radarr `Authentic
 and the dry run names only the options that differ, never their values. First run 2026-11-28: Radarr's
 backup folder and SABnzbd's names changed, everything else already matched; repeat run `changed=0`.
 
-### Auto tier (sketch)
+### Auto tier
 
-- **Inventory:** in `apps_catalog`, an app gets `update: auto` and a `channel`: the image tag it follows (`latest`,
-  a major-version tag like `5`, or `develop` for Sonarr). Its compose file uses `image:<channel>` instead of a pin.
-- **When:** in the weekly window, `patch.yml` (after the hosts' own patching) runs role `apps` for the auto-tier
-  stacks with `pull: always`. Each stack waits for its health check, as on any deploy.
-- **Rollback:** before pulling, the running image's digest is written to `/opt/stacks/<app>/.previous-image`. Undo =
-  set that digest as the app's `channel` (`latest@sha256:…`) and apply; the old image is still on the host
-  (`docker image prune` runs only for images older than 30 days).
-- **Report:** `patch.yml` writes what changed (app, old → new digest and version label, health) to a file the lab
-  report collector reads, so the next morning's email lists it. A stack that doesn't come back healthy is a problem
-  in that report.
+**Built 2026-11-29** (role `apps`, `patch.yml`). Applied to `docker01` and `docker02`: the seven apps moved from
+their pins to their channels without a pull (each restarted once on the image it ran), repeat run `changed=0`.
+
+| Piece | What it does |
+| --- | --- |
+| Catalog | An auto-tier app has `update: auto` and a `channel`, the tag it follows, instead of `version`: `latest`, or `"1"` for cloudflare-ddns (1.x releases only). The compose file uses `image:<channel>`. |
+| First switch | Role `apps` points the channel tag at the image the app already runs, so the deploy pulls nothing. New images only come from the weekly run. |
+| Weekly run | `patch.yml`, play "Auto-tier app updates", one Docker host at a time, after the hosts' own updates: `phoenix-app-update <stack>` per auto-tier stack (installed by role `apps` in `/usr/local/sbin`). |
+| Is there an update? | The registry's digest for the channel tag against the running image's ID (the same digest under Docker's containerd image store): exact, and a dry run (`--check`) needs no pull. |
+| Update | Notes the running image in `<stack>/.previous-image`, pulls, restarts, waits up to 5 minutes for the health check (cloudflare-ddns has none: running is enough). |
+| **Rollback, automatic** (decided 2026-11-29) | Not healthy in time: the previous image goes back on the tag, the app restarts on it, the failed image is removed, and the run reports `rolled back` (exit 3). Next week's run tries the channel again. |
+| Old images | After a good update, the image from two updates ago is removed (the previous one stays for a rollback). |
+| Result | `/var/lib/phoenix-app-updates/<stack>.json` on the host: result (`unchanged`, `updated`, `rolled_back`, `rollback_failed`), time, from and to (image ID, version label). The lab report reads it next (not built yet). |
+| By hand | `sudo phoenix-app-update --dry-run radarr` lists, `sudo phoenix-app-update radarr` updates. Undo a good-looking but bad update: `docker tag $(cat .previous-image) <image>:<channel>` in the stack folder, then `docker compose up -d`. |
+
+First dry run (2026-11-29): Radarr, SABnzbd, autobrr, MeTube and LibraForge would update; cloudflare-ddns and
+IT-Tools are current.
 
 ### Pinned tier: the weekly notice (sketch of option A)
 

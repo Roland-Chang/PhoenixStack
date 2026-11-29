@@ -10,7 +10,7 @@ name: {{ stack.name }}
 
 services:
   libation:
-    image: rmcrackan/libation:{{ stack.version or app.version }}
+    image: rmcrackan/libation:{{ stack.tag }}
     container_name: libation
     restart: unless-stopped
     user: "{{ app.uid }}:{{ app.uid }}"

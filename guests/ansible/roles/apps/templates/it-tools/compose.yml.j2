@@ -9,7 +9,7 @@ name: {{ stack.name }}
 
 services:
   it-tools:
-    image: corentinth/it-tools:{{ stack.version or apps_catalog['it-tools'].version }}
+    image: corentinth/it-tools:{{ stack.tag }}
     container_name: {{ stack.name }}
     restart: unless-stopped
     networks:

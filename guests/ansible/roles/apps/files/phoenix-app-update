@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# =============================================================================
+# phoenix-app-update — update one auto-tier app stack to the newest image on its channel
+# (decision 14, guests/README.md "Updating apps"). Installed by role apps; run weekly by patch.yml.
+#
+#   phoenix-app-update [--dir /opt/stacks] [--dry-run] <stack>
+#
+# 1. Asks the registry for the channel tag's digest (the compose file's image, e.g. radarr:latest). With
+#    Docker's containerd image store, a local image's ID is that same digest, so "newer" is exact and a dry
+#    run needs no pull.
+# 2. Newer: notes the running image in <stack>/.previous-image, pulls, restarts, waits for the health check.
+# 3. Not healthy within 5 minutes: puts the previous image back on the tag, restarts, and reports a rollback.
+#    The failed image is removed; next week's run tries the channel again.
+# 4. Removes the image from two updates ago (the one before .previous-image), if nothing uses it.
+#
+# Writes the outcome to /var/lib/phoenix-app-updates/<stack>.json (the lab report reads it) and prints
+# one line. Exit: 0 unchanged or updated (or would update, in a dry run); 3 rolled back; 1 error.
+# Single-image stacks only (the auto tier).
+# =============================================================================
+set -Eeuo pipefail
+
+DIR=/opt/stacks
+DRY=no
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --dir)     DIR=${2:?}; shift 2 ;;
+    --dry-run) DRY=yes; shift ;;
+    -*)        echo "unknown option: $1" >&2; exit 1 ;;
+    *)         STACK=$1; shift ;;
+  esac
+done
+: "${STACK:?usage: phoenix-app-update [--dir DIR] [--dry-run] <stack>}"
+
+STATE=/var/lib/phoenix-app-updates
+WAIT=300
+cd "$DIR/$STACK"
+
+mapfile -t images < <(docker compose config --images)
+[[ ${#images[@]} -eq 1 ]] || { echo "$STACK: ${#images[@]} images; auto updates handle single-image stacks only" >&2; exit 1; }
+IMAGE=${images[0]}
+
+container=$(docker compose ps -q | head -1)
+[[ -n $container ]] || { echo "$STACK: not running; deploy it first (role apps)" >&2; exit 1; }
+old_id=$(docker inspect --format '{{.Image}}' "$container")
+
+version() {   # the image's own version label, else a short digest
+  local v
+  v=$(docker image inspect "$1" --format '{{index .Config.Labels "org.opencontainers.image.version"}}' 2>/dev/null || true)
+  [[ -n $v && $v != "<no value>" ]] && echo "$v" || echo "${1:7:12}"
+}
+
+report() {    # result, new id
+  local result=$1 new_id=${2:-$old_id}
+  mkdir -p "$STATE"
+  python3 -c 'import json, sys
+a = sys.argv[1:]
+print(json.dumps({"stack": a[0], "image": a[1], "result": a[2], "time": a[3],
+                  "from": {"id": a[4], "version": a[5]}, "to": {"id": a[6], "version": a[7]}}))' \
+    "$STACK" "$IMAGE" "$result" "$(date -u +%FT%TZ)" \
+    "$old_id" "$old_version" "$new_id" "$(version "$new_id")" > "$STATE/$STACK.json.tmp"
+  mv "$STATE/$STACK.json.tmp" "$STATE/$STACK.json"
+}
+
+old_version=$(version "$old_id")
+remote=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')
+[[ $remote == sha256:* ]] || { echo "$STACK: no digest from the registry for $IMAGE" >&2; exit 1; }
+
+if [[ $remote == "$old_id" ]]; then
+  [[ $DRY == yes ]] || report unchanged
+  echo "unchanged: $STACK $old_version"
+  exit 0
+fi
+
+if [[ $DRY == yes ]]; then
+  echo "would update: $STACK $old_version (${old_id:7:12}) -> ${remote:7:12} ($IMAGE)"
+  exit 0
+fi
+
+docker compose pull --quiet
+new_id=$(docker image inspect "$IMAGE" --format '{{.Id}}')
+if [[ $new_id == "$old_id" ]]; then
+  report unchanged
+  echo "unchanged: $STACK $old_version"
+  exit 0
+fi
+
+older=$(cat .previous-image 2>/dev/null || true)
+echo "$old_id" > .previous-image
+
+if docker compose up -d --wait --wait-timeout "$WAIT" >/dev/null 2>&1; then
+  report updated "$new_id"
+  echo "updated: $STACK $old_version -> $(version "$new_id")"
+  if [[ -n $older && $older != "$old_id" && $older != "$new_id" ]]; then
+    docker image rm "$older" >/dev/null 2>&1 || true
+  fi
+  exit 0
+fi
+
+# Not healthy: back to the previous image.
+bad_version=$(version "$new_id")
+docker tag "$old_id" "$IMAGE"
+if docker compose up -d --wait --wait-timeout "$WAIT" >/dev/null 2>&1; then
+  report rolled_back "$new_id"
+  docker image rm "$new_id" >/dev/null 2>&1 || true
+  echo "rolled back: $STACK $bad_version wasn't healthy within ${WAIT}s; back on $old_version"
+  exit 3
+fi
+report rollback_failed "$new_id"
+echo "FAILED: $STACK $bad_version wasn't healthy, and neither is $old_version after the rollback" >&2
+exit 1

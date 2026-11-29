@@ -7,7 +7,7 @@ name: {{ stack.name }}
 
 services:
   n8n:
-    image: docker.n8n.io/n8nio/n8n:{{ stack.version or n8n.version }}
+    image: docker.n8n.io/n8nio/n8n:{{ stack.tag }}
     container_name: {{ stack.name }}
     restart: unless-stopped
     user: "{{ n8n.uid }}:{{ n8n.uid }}"

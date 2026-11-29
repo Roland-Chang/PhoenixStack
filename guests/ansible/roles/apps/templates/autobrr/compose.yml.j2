@@ -9,7 +9,7 @@ name: {{ stack.name }}
 
 services:
   autobrr:
-    image: ghcr.io/autobrr/autobrr:{{ stack.version or app.version }}
+    image: ghcr.io/autobrr/autobrr:{{ stack.tag }}
     container_name: autobrr
     restart: unless-stopped
     user: "{{ app.uid }}:{{ app.uid }}"

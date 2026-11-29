@@ -9,7 +9,7 @@ name: {{ stack.name }}
 
 services:
   radarr:
-    image: lscr.io/linuxserver/radarr:{{ stack.version or app.version }}
+    image: lscr.io/linuxserver/radarr:{{ stack.tag }}
     container_name: radarr
     restart: unless-stopped
     user: "{{ app.uid }}:{{ app.uid }}"

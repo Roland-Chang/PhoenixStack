@@ -9,7 +9,7 @@ name: {{ stack.name }}
 
 services:
   sonarr:
-    image: lscr.io/linuxserver/sonarr:{{ stack.version or app.version }}
+    image: lscr.io/linuxserver/sonarr:{{ stack.tag }}
     container_name: sonarr
     restart: unless-stopped
     user: "{{ app.uid }}:{{ app.uid }}"

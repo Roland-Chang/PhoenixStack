@@ -24,7 +24,11 @@ apps_media_downloads: "/mnt/nas/media/###Downloads"
 #                    it, and a writable NAS share's `owner` in the inventory refers to it)
 #   folders          its data folders inside the stack folder
 #   staging_folders  a staging copy's empty stand-ins for its NAS folders
-#   version          the pinned image version; a new one goes through staging first (decision 11)
+#   version          the pinned image version (pinned tier, decision 14); a new one goes through staging first
+#                    (decision 11)
+#   update, channel  the auto tier instead of a pin (decision 14): `update: auto` and the image tag it follows
+#                    (`latest`, or a major version like "1"). patch.yml updates it weekly with phoenix-app-update
+#                    (files/), which rolls back by itself if the new image isn't healthy. Single-image stacks.
 #   folder_modes     a data folder's mode when it isn't 0750: {folder: "0700"}
 #   env_op           secrets for the stack's .env (root only): {VARIABLE: "op://..."}, read from 1Password
 #                    the first time only (dry runs never read them); env_op_staging for a staging copy.
@@ -94,7 +98,8 @@ apps_catalog:
   radarr:
     uid: "{{ apps_media_uid }}"
     folders: [config]
-    version: "6.4.4.10685-ls326"
+    update: auto                  # decision 14: weekly, by itself (was 6.4.4.10685-ls326)
+    channel: latest
     port: 7878
     settings:
       xml:
@@ -107,7 +112,8 @@ apps_catalog:
   sabnzbd:
     uid: "{{ apps_media_uid }}"
     folders: [config]
-    version: "5.1.3-ls280"
+    update: auto                  # was 5.1.3-ls280
+    channel: latest
     port: 8080
     settings:
       ini:
@@ -122,22 +128,25 @@ apps_catalog:
   autobrr:
     uid: "{{ apps_media_uid }}"
     folders: [config]
-    version: "v1.90.0"
+    update: auto                  # was v1.90.0
+    channel: latest
     port: 7474
   # MeTube (yt-dlp with a web page): downloads into Media's ###Downloads/ytdl. cookies holds browser cookies
   # for YouTube (a logged-in session, a credential): only on docker01's disk, never in git.
   metube:
     uid: "{{ apps_media_uid }}"
     folders: [state, cookies]
-    version: "2026.11.06"
+    update: auto                  # was 2026.11.06
+    channel: latest
     port: 8081
   # libraforge (audiobook metadata for Audiobookshelf): works on Media's ###Prep/audiobook-dev input folder.
   # config holds its Audiobookshelf API key (abs.json) and Audible sign-ins (auth/): credentials, only on
-  # docker01's disk. Published as `latest` only, so pinned by digest (the image docker-temp ran, 2026-11-03).
+  # docker01's disk. Published as `latest` and version tags.
   libraforge:
     uid: "{{ apps_media_uid }}"
     folders: [config]
-    version: "latest@sha256:4be9eea46da06cc72e2f1fce6af995a4c02388aded91e49d64792345c3eece65"
+    update: auto                  # was pinned by digest (latest@sha256:4be9eea46da0…)
+    channel: latest
     port: 5056
   # Libation (downloads the Audible library, once a day): writes into Media's ###Downloads/libation. No web page,
   # so no route. config holds its database and the Audible sign-ins; config-internal its master key, which
@@ -195,11 +204,12 @@ apps_catalog:
   # zone apex (proxied: every web name is a CNAME to it through the wildcard) and home (DNS-only: the game
   # names point to it through games). IPv4 only; it never deletes records. No ports, not on the proxy
   # network: it only calls out, to Cloudflare. Its token may edit DNS in phoenixstack.net only (checked
-  # 2026-11-28). Pinned by digest (Docker Hub, 2026-11-28: the tag 1.18.0 is this digest).
+  # 2026-11-28).
   cloudflare-ddns:
     uid: 2013
     folders: []
-    version: "1.18.0@sha256:345b41895a8846d74c62d30bd27e61101a754f8ab8da10c68115823883803afb"
+    update: auto                  # was 1.18.0, pinned by digest
+    channel: "1"                  # the major version: 1.x releases only
     domains: [phoenixstack.net, home.phoenixstack.net]
     proxied: [phoenixstack.net]
     # 1Password "(Cloudflare) - DDNS Token".
@@ -211,7 +221,8 @@ apps_catalog:
   # that takes; its filesystem is read-only, with temporary folders for nginx's cache and run files.
   it-tools:
     folders: []
-    version: "2024.10.22-7ca5933"
+    update: auto                  # was 2024.10.22-7ca5933 (= latest; no release since 2024-10)
+    channel: latest
 
   # Mealie. Everything in /app/data (SQLite, recipe images, its own backups); nothing on the NAS.
   # route: its route name, for BASE_URL (the links Mealie sends: shares, invitations, password resets).

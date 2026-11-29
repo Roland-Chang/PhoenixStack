@@ -1,0 +1,47 @@
+# The auto tier's weekly update (decision 14; guests/README.md "Updating apps"), run by patch.yml through
+# include_role tasks_from: update. One stack at a time: phoenix-app-update pulls the channel's newest image,
+# restarts the app, waits for its health check, and rolls back by itself if it isn't healthy.
+# A dry run (--check) asks the registry only: it lists what would update, and pulls nothing.
+
+- name: Auto-tier stacks on this host
+  ansible.builtin.set_fact:
+    apps_auto: >-
+      {{ apps | select('in', apps_catalog | dict2items
+                               | selectattr('value.update', 'defined')
+                               | selectattr('value.update', 'equalto', 'auto')
+                               | map(attribute='key') | list) | list }}
+
+- name: Is phoenix-app-update installed? (role apps, docker.yml)
+  ansible.builtin.stat:
+    path: /usr/local/sbin/phoenix-app-update
+  register: apps_update_script
+
+- name: phoenix-app-update is installed
+  ansible.builtin.assert:
+    that: apps_update_script.stat.exists
+    fail_msg: "Not installed yet: run docker.yml on {{ inventory_hostname }} first."
+    quiet: true
+  when: apps_auto | length > 0
+
+- name: Update each auto-tier stack (rolls back by itself if unhealthy)
+  ansible.builtin.command:
+    argv: >-
+      {{ ['phoenix-app-update', '--dir', apps_dir]
+         + (['--dry-run'] if ansible_check_mode else [])
+         + [item] }}
+  loop: "{{ apps_auto }}"
+  register: apps_update
+  check_mode: false
+  changed_when: apps_update.stdout is match('(updated|would update|rolled back)')
+  # 3 = rolled back: the app runs its previous image again; shown below and in the lab report.
+  failed_when: apps_update.rc not in [0, 3]
+
+- name: Auto-tier updates
+  ansible.builtin.debug:
+    msg: "{{ apps_update.results | map(attribute='stdout') | list }}"
+  when: apps_auto | length > 0
+
+- name: Rolled back (the app is on its previous image; see the lab report)
+  ansible.builtin.debug:
+    msg: "{{ apps_update.results | selectattr('rc', 'equalto', 3) | map(attribute='stdout') | list }}"
+  when: apps_update.results | default([]) | selectattr('rc', 'equalto', 3) | list | length > 0

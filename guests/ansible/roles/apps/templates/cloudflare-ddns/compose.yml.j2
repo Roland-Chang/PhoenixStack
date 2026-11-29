@@ -7,7 +7,7 @@ name: {{ stack.name }}
 
 services:
   cloudflare-ddns:
-    image: favonia/cloudflare-ddns:{{ stack.version or ddns.version }}
+    image: favonia/cloudflare-ddns:{{ stack.tag }}
     container_name: {{ stack.name }}
     restart: unless-stopped
     user: "{{ ddns.uid }}:{{ ddns.uid }}"

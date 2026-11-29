@@ -9,7 +9,7 @@ name: {{ stack.name }}
 
 services:
   metube:
-    image: ghcr.io/alexta69/metube:{{ stack.version or app.version }}
+    image: ghcr.io/alexta69/metube:{{ stack.tag }}
     container_name: metube
     restart: unless-stopped
     user: "{{ app.uid }}:{{ app.uid }}"

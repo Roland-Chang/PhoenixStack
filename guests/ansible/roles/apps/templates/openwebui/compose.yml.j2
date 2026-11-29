@@ -7,7 +7,7 @@ name: {{ stack.name }}
 
 services:
   openwebui:
-    image: ghcr.io/open-webui/open-webui:{{ stack.version or owui.version }}
+    image: ghcr.io/open-webui/open-webui:{{ stack.tag }}
     container_name: {{ stack.name }}
     restart: unless-stopped
     # Its own uid, group 0 (see apps_catalog.openwebui).

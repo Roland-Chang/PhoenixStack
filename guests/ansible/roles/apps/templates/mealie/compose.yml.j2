@@ -11,7 +11,7 @@ name: {{ stack.name }}
 
 services:
   mealie:
-    image: ghcr.io/mealie-recipes/mealie:{{ stack.version or apps_catalog.mealie.version }}
+    image: ghcr.io/mealie-recipes/mealie:{{ stack.tag }}
     container_name: {{ stack.name }}
     restart: unless-stopped
     # Started as its own uid, with PUID equal to it, the image's run.sh skips its root-only steps
