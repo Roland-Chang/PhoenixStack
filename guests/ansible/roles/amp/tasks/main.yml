@@ -178,7 +178,7 @@
     # A file, not the command line: a process's arguments are readable by every user (ampinstmgr's help).
     - name: Admin password for ampinstmgr (temporary file, from 1Password)
       ansible.builtin.copy:
-        content: "{{ lookup('ansible.builtin.pipe', 'op read ' ~ (amp_op_admin_password | quote)) }}\n"
+        content: "{{ lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (amp_op_admin_password | quote)) }}\n"
         dest: "{{ amp_home }}/.amp-admin-password"
         mode: "0600"
       no_log: true
@@ -199,7 +199,7 @@
           - ampinstmgr
           - ReactivateInstance
           - "{{ amp_ads_instance }}"
-          - "{{ lookup('ansible.builtin.pipe', 'op read ' ~ (amp_op_licence_key | quote)) }}"
+          - "{{ lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (amp_op_licence_key | quote)) }}"
         chdir: "{{ amp_home }}"
       no_log: true
       changed_when: true

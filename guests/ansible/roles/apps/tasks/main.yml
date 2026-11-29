@@ -73,7 +73,7 @@
       (dry run: secrets not read)
       {% else %}
       {% for name, ref in item.item.env_op.items() %}
-      {{ name }}={{ lookup('ansible.builtin.pipe', 'op read ' ~ (ref | quote)) }}
+      {{ name }}={{ lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (ref | quote)) }}
       {% endfor %}
       {% endif %}
     dest: "{{ apps_dir }}/{{ item.item.name }}/.env"

@@ -70,7 +70,7 @@
 # A dry run doesn't read 1Password.
 - name: Webhook token (root only), from 1Password the first time
   ansible.builtin.copy:
-    content: "{{ lookup('ansible.builtin.pipe', 'op read ' ~ (pins_check_op_token | quote)) }}\n"
+    content: "{{ lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (pins_check_op_token | quote)) }}\n"
     dest: /etc/phoenixstack/n8n-webhook.token
     owner: root
     group: root

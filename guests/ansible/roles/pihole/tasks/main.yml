@@ -128,7 +128,7 @@
 # Without a password the web interface is open, so a new resolver gets one on its first run.
 - name: Set the web password from 1Password (first run only)
   ansible.builtin.command:
-    argv: [pihole, setpassword, "{{ lookup('ansible.builtin.pipe', 'op read ' ~ (pihole_op_password | quote)) }}"]
+    argv: [pihole, setpassword, "{{ lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (pihole_op_password | quote)) }}"]
   no_log: true
   changed_when: true
   when:

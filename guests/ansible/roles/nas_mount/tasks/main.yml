@@ -47,7 +47,7 @@
   ansible.builtin.copy:
     content: |
       username={{ nas_username }}
-      password={{ lookup('ansible.builtin.pipe', 'op read ' ~ (nas_op_password | quote)) }}
+      password={{ lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (nas_op_password | quote)) }}
     dest: "{{ nas_credentials_file }}"
     owner: root
     group: root

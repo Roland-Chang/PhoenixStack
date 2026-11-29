@@ -52,6 +52,9 @@
 #                 share writable, for that uid only. On the NAS, the user may use only these shares.
 all:
   vars:
+    # How roles read a secret, on this computer (tools/secret-read: today 1Password's op read). Moving the
+    # secrets elsewhere changes that script and the references, not the roles.
+    secret_read: "{{ inventory_dir }}/../tools/secret-read"
     domain: int.phoenixstack.net
     # Public names (<app>.phoenixstack.net): the public Traefik on docker02, through Cloudflare's proxy.
     public_domain: phoenixstack.net

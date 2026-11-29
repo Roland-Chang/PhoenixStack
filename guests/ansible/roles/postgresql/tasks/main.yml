@@ -157,7 +157,7 @@
 - name: New owner roles, password from 1Password
   community.postgresql.postgresql_user:
     name: "{{ item.name }}"
-    password: "{{ omit if ansible_check_mode else lookup('ansible.builtin.pipe', 'op read ' ~ (item.password | quote)) }}"
+    password: "{{ omit if ansible_check_mode else lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (item.password | quote)) }}"
   become: true
   become_user: postgres
   no_log: true

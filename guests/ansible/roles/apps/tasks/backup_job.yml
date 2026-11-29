@@ -33,7 +33,7 @@
 
     - name: "{{ stack.name }}: API token (header file, root only), from 1Password the first time"
       ansible.builtin.copy:
-        content: "Authorization: Bearer {{ lookup('ansible.builtin.pipe', 'op read ' ~ (apps_bj.op_token | quote)) }}\n"
+        content: "Authorization: Bearer {{ lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (apps_bj.op_token | quote)) }}\n"
         dest: "{{ apps_bj_header }}"
         owner: root
         group: root

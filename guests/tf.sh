@@ -16,7 +16,8 @@
 # again). After every command that can change it (apply, destroy, import, state ...), it's
 # saved back.
 #
-# Needs: terraform, op (signed in), jq, and OP_ACCOUNT for the PhoenixStack account.
+# Needs: terraform, jq, and what tools/secret-read needs (today: op, signed in, and OP_ACCOUNT for the
+# PhoenixStack account). Every secret and the state document go through tools/secret-read.
 # =============================================================================
 set -Eeuo pipefail
 umask 077    # state files and the fetched copy: owner only
@@ -28,23 +29,20 @@ STATE_VAULT="${STATE_VAULT:-infrastructure}"
 STATE_DOC="(Terraform) - Guests State"
 
 : "${OP_ACCOUNT:?set OP_ACCOUNT to the PhoenixStack 1Password account}"
-for cmd in terraform op jq; do command -v "$cmd" >/dev/null || { echo "missing: $cmd" >&2; exit 1; }; done
+SECRET_READ="$(cd "$(dirname "$0")/.." && pwd)/tools/secret-read"
+for cmd in terraform jq; do command -v "$cmd" >/dev/null || { echo "missing: $cmd" >&2; exit 1; }; done
 [[ $# -gt 0 ]] || { sed -n '2,/^# =====/p' "$0" | sed 's/^# \{0,1\}//; /^=====/d'; exit 1; }
 
 cd "$(dirname "$0")/terraform"
 
-secret=$(op read "$TOKEN_REF")
+secret=$("$SECRET_READ" "$TOKEN_REF")
 export PROXMOX_VE_API_TOKEN="${TOKEN_ID}=${secret}"
 unset secret
 chmod 600 terraform.tfstate* 2>/dev/null || true   # files from before the umask above
 
 save_state() {
   [[ -s terraform.tfstate ]] || return 0
-  if op document get "$STATE_DOC" --vault "$STATE_VAULT" >/dev/null 2>&1; then
-    op document edit "$STATE_DOC" terraform.tfstate --vault "$STATE_VAULT" >/dev/null
-  else
-    op document create terraform.tfstate --title "$STATE_DOC" --vault "$STATE_VAULT" >/dev/null
-  fi
+  "$SECRET_READ" --doc-put "$STATE_VAULT" "$STATE_DOC" terraform.tfstate
   echo "State saved to 1Password: ${STATE_VAULT} / ${STATE_DOC}"
 }
 
@@ -52,7 +50,7 @@ save_state() {
 save_after="no"
 remote=$(mktemp)
 trap 'rm -f "$remote"' EXIT
-if op document get "$STATE_DOC" --vault "$STATE_VAULT" --out-file "$remote" --force >/dev/null 2>&1; then
+if "$SECRET_READ" --doc-get "$STATE_VAULT" "$STATE_DOC" "$remote" 2>/dev/null; then
   r_lineage=$(jq -r .lineage "$remote"); r_serial=$(jq -r .serial "$remote")
   if [[ ! -s terraform.tfstate ]]; then
     cp "$remote" terraform.tfstate

@@ -51,7 +51,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 : "${OP_ACCOUNT:?set OP_ACCOUNT to the PhoenixStack 1Password account (the default 1Password account has no infrastructure vault)}"
-for cmd in curl jq op; do
+for cmd in curl jq; do
   command -v "$cmd" >/dev/null || { echo "missing: $cmd" >&2; exit 1; }
 done
 
@@ -69,8 +69,8 @@ BASE="https://${HOST}"
 
 # --- Login (credentials never on a command line: jq reads them from its environment, which only
 # this user can see, and curl from stdin) ----------------------------------------------------
-user=$(op read "${OP_ITEM}/username")
-pass=$(op read "${OP_ITEM}/password")
+user=$("$(dirname "$0")/secret-read" "${OP_ITEM}/username")
+pass=$("$(dirname "$0")/secret-read" "${OP_ITEM}/password")
 status=$(UNIFI_USER=$user UNIFI_PASS=$pass jq -n '{username: env.UNIFI_USER, password: env.UNIFI_PASS, rememberMe: false}' |
   "${CURL[@]}" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
     --data-binary @- "${BASE}/api/auth/login") || status="curl-failed"

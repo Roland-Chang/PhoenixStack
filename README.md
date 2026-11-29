@@ -21,7 +21,7 @@ The previous design is kept, unmaintained, in [archive/](archive/README.md).
 | --- | --- |
 | [proxmox/](proxmox/README.md) | Host design, rebuild runbook, node config, installer and bootstrap scripts |
 | [guests/](guests/README.md) | L5: guest network, Terraform and Ansible, and the services on them |
-| [tools/](tools/) | Workstation helpers: the shell shortcuts (`phx-shell.sh`) and a read-only UniFi export |
+| [tools/](tools/) | Workstation helpers: the shell shortcuts (`phx-shell.sh`), `secret-read` (the one reader of the lab's secrets, with `--check-repo`) and a read-only UniFi export |
 | [archive/](archive/README.md) | The earlier Terraform / Ansible / scripts / docs, for reference only |
 
 ## Principles

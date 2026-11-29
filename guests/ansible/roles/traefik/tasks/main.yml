@@ -31,7 +31,7 @@
 
 - name: Cloudflare token (root only), from 1Password the first time
   ansible.builtin.copy:
-    content: "{{ '(dry run: token not read)' if ansible_check_mode else lookup('ansible.builtin.pipe', 'op read ' ~ (traefik_op_cloudflare_token | quote)) }}"
+    content: "{{ '(dry run: token not read)' if ansible_check_mode else lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (traefik_op_cloudflare_token | quote)) }}"
     dest: "{{ traefik_dir }}/secrets/cloudflare-token"
     owner: root
     group: root
@@ -57,7 +57,7 @@
 
 - name: Origin CA certificate and key (root only), from 1Password the first time
   ansible.builtin.copy:
-    content: "{{ '(dry run: not read)' if ansible_check_mode else lookup('ansible.builtin.pipe', 'op read ' ~ (item.ref | quote)) ~ '\n' }}"
+    content: "{{ '(dry run: not read)' if ansible_check_mode else lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (item.ref | quote)) ~ '\n' }}"
     dest: "{{ traefik_dir }}/secrets/{{ item.file }}"
     owner: root
     group: root

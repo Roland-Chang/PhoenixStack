@@ -69,9 +69,9 @@
       {% if ansible_check_mode %}
       (dry run: secrets not read)
       {% else %}
-      AUTHENTIK_SECRET_KEY={{ lookup('ansible.builtin.pipe', 'op read ' ~ (authentik_op_secret_key | quote)) }}
-      AUTHENTIK_POSTGRESQL__PASSWORD={{ lookup('ansible.builtin.pipe', 'op read ' ~ (authentik_op_db_password | quote)) }}
-      AUTHENTIK_BOOTSTRAP_PASSWORD={{ lookup('ansible.builtin.pipe', 'op read ' ~ (authentik_op_bootstrap_password | quote)) }}
+      AUTHENTIK_SECRET_KEY={{ lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (authentik_op_secret_key | quote)) }}
+      AUTHENTIK_POSTGRESQL__PASSWORD={{ lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (authentik_op_db_password | quote)) }}
+      AUTHENTIK_BOOTSTRAP_PASSWORD={{ lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (authentik_op_bootstrap_password | quote)) }}
       {% endif %}
     dest: "{{ authentik_dir }}/.env"
     owner: root
@@ -92,8 +92,8 @@
       {% if ansible_check_mode %}
       (dry run: secrets not read)
       {% else %}
-      PHX_GOOGLE_CLIENT_ID={{ lookup('ansible.builtin.pipe', 'op read ' ~ (authentik_op_google_client_id | quote)) }}
-      PHX_GOOGLE_CLIENT_SECRET={{ lookup('ansible.builtin.pipe', 'op read ' ~ (authentik_op_google_client_secret | quote)) }}
+      PHX_GOOGLE_CLIENT_ID={{ lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (authentik_op_google_client_id | quote)) }}
+      PHX_GOOGLE_CLIENT_SECRET={{ lookup('ansible.builtin.pipe', secret_read ~ ' ' ~ (authentik_op_google_client_secret | quote)) }}
       {% endif %}
     dest: "{{ authentik_dir }}/.env.google"
     owner: root
