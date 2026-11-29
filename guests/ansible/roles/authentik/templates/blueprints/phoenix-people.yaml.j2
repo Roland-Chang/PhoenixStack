@@ -109,7 +109,7 @@ entries:
       promoted: true
       enabled: true
 
-  # The "Sign in with Google" button on the login page.
+  # The "Sign in with Google" button on the default login page (auth.int: admins type a username there).
   - model: authentik_stages_identification.identificationstage
     identifiers:
       name: default-authentication-identification
@@ -117,3 +117,49 @@ entries:
     attrs:
       sources:
         - !KeyOf google
+
+  # The public login page (decision 16, 2026-11-29): auth.{{ public_domain }} gets a brand of its own whose login
+  # flow shows only "Sign in with Google", no username field. The people who use the public name sign in with
+  # Google; admins are refused there anyway (S3) and log in on auth.int, which keeps the default brand and flow.
+  - model: authentik_stages_identification.identificationstage
+    id: public-identification
+    identifiers:
+      name: phoenix-public-identification
+    state: present
+    attrs:
+      user_fields: []
+      sources:
+        - !KeyOf google
+      show_source_labels: true
+      show_matched_user: false
+      enrollment_flow: null
+      recovery_flow: null
+      passwordless_flow: null
+      password_stage: null
+  - model: authentik_flows.flow
+    id: public-login
+    identifiers:
+      slug: phoenix-public-authentication
+    state: present
+    attrs:
+      name: PhoenixStack - Public login (Google only)
+      title: Welcome to PhoenixStack
+      designation: authentication
+      authentication: none
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf public-login
+      stage: !KeyOf public-identification
+    state: present
+    attrs:
+      order: 10
+  - model: authentik_brands.brand
+    identifiers:
+      domain: auth.{{ public_domain }}
+    state: present
+    attrs:
+      default: false
+      branding_title: PhoenixStack
+      flow_authentication: !KeyOf public-login
+      flow_invalidation: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      flow_user_settings: !Find [authentik_flows.flow, [slug, default-user-settings-flow]]

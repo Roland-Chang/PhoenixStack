@@ -638,7 +638,8 @@ admin pages or the lab. Same for the Porter admin, when they want the public app
 1. **Personal user** `aaron.young` (Authentik UI, by the Young admin, from an admin source): name, email = the Google
    address, groups `Family` → `Young`, not `authentik Admins`. No password (Google only). Check: a Google login on
    `auth.phoenixstack.net` from a phone off the home network lands on the user's (empty) app list.
-2. **Mealie:** recipes belong to the group and household (`Young Family` / `Family`), not to a user, so the personal
+2. **Mealie** (done 2026-11-29: `aaron.young` is an ordinary account in `Young Family` / `Family`, 414 recipes; the
+   old one renamed `aaron.admin` by the Young admin as `svc_mealie`, password window 00:41–00:44 UTC): recipes belong to the group and household (`Young Family` / `Family`), not to a user, so the personal
    user's first login creates a new **ordinary** Mealie account in the same household and sees every recipe. First,
    as `svc_mealie` (a password window), rename the admin's Mealie account from `aaron.young` to `aaron.admin`:
    Mealie usernames are unique, and the personal user's first login creates `aaron.young`. The admin's Mealie
@@ -652,6 +653,21 @@ admin pages or the lab. Same for the Porter admin, when they want the public app
 4. **Immich:** password logins today; when it moves to Authentik, people (including this personal user) are matched
    by email then.
 5. Docs: the people list stays out of this repo; only this design is here.
+
+### Public login page: Google only (decision 16)
+
+**Live 2026-11-29.** Authentik serves each name with its own **brand** and login flow (blueprint `phoenix-people`):
+
+| Name | Who | Login page |
+| --- | --- | --- |
+| `auth.phoenixstack.net` (public; the public apps send people here) | Family, friends, admins' personal identities | Brand for that domain, flow `phoenix-public-authentication`: only "Sign in with Google", no username field |
+| `auth.int.phoenixstack.net` (LAN, VPN) | Admins, `akadmin` | Default brand and flow, unchanged: username, password, security key |
+
+Why: people on the public name sign in with Google and have no password; with a username field first, typing a
+Google address there led to a password prompt they couldn't answer. Admins are refused on the public name anyway
+(S3), and Google logins refuse admins (decision 12). Checked 2026-11-29 through Authentik's API (`/core/brands/current`
+and the flow executor) on both names. Rollback: the brand entry `state: absent`, and the public name falls back to
+the default flow. App break-glass logins (`svc_mealie`, Audiobookshelf's root) don't use these pages.
 
 ### Authentik recovery
 
@@ -1796,6 +1812,9 @@ Each keeps its number: code comments and the other docs refer to them ("decision
   identities](#admin-and-personal-identities-decision-15); not done yet). The admin identity stays limited to the
   admin sources (S3); a personal user in `Family`, signing in with Google, uses the public apps. App-admin in public
   apps through break-glass accounts, not through a Google login.
+- **16. The public login page offers Google only** (decided and live 2026-11-29; [Public login
+  page](#public-login-page-google-only-decision-16)). `auth.phoenixstack.net` has a brand of its own whose login is a
+  single "Sign in with Google"; `auth.int` keeps the default login for admins.
 
 Settled 2026-11-20: Terraform state (local, with a 1Password copy), guest patching (automatic security updates,
 the rest weekly), mgmt back to `/24`, three zones (mgmt VLAN 10, Services VLAN 100, DMZ VLAN 200), the archived
